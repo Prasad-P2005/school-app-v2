@@ -94,11 +94,7 @@ const allowedAuthHosts = Array.from(
  */
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: {
-    allowedHosts: allowedAuthHosts,
-    protocol: isProduction ? 'https' : 'http',
-    fallback: env.BETTER_AUTH_URL,
-  },
+  baseURL: "https://school-app-v2.onrender.com",
   trustedOrigins,
   database: drizzleAdapter(db, {
     provider: 'pg',
@@ -111,14 +107,6 @@ export const auth = betterAuth({
           google: {
             clientId: env.GOOGLE_CLIENT_ID,
             clientSecret: env.GOOGLE_CLIENT_SECRET,
-          },
-        }
-      : {}),
-    ...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
-      ? {
-          github: {
-            clientId: env.GITHUB_CLIENT_ID,
-            clientSecret: env.GITHUB_CLIENT_SECRET,
           },
         }
       : {}),
