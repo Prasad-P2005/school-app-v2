@@ -63,12 +63,12 @@ const trustedOrigins = Array.from(
       ...(isProduction
         ? []
         : [
-            'studentapp://',
-            'exp://',
-            'http://localhost:8081',
-            'http://127.0.0.1:8081',
-            ...corsOrigins.map(getExpoOriginFromClientOrigin),
-          ]),
+          'studentapp://',
+          'exp://',
+          'http://localhost:8081',
+          'http://127.0.0.1:8081',
+          ...corsOrigins.map(getExpoOriginFromClientOrigin),
+        ]),
     ].filter((origin): origin is string => Boolean(origin)),
   ),
 );
@@ -95,21 +95,17 @@ const allowedAuthHosts = Array.from(
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: "https://school-app-v2.onrender.com",
-  trustedOrigins,
+  trustedOrigins: ["studentapp://", "exp://192.168.1.11:8081"],
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: { user, session, account, verification },
   }),
   emailAndPassword: { enabled: true },
   socialProviders: {
-    ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? {
-          google: {
-            clientId: env.GOOGLE_CLIENT_ID,
-            clientSecret: env.GOOGLE_CLIENT_SECRET,
-          },
-        }
-      : {}),
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID!,
+      clientSecret: env.GOOGLE_CLIENT_SECRET!,
+    },
   },
   plugins: [expo(), bearer()],
 });

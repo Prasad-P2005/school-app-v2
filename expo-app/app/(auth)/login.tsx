@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
+import { router } from "expo-router";
 
 export default function LoginScreen() {
   const tint = useThemeColor({}, 'tint');
@@ -51,6 +52,7 @@ export default function LoginScreen() {
           'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
         );
       }
+      router.replace("/")
     } catch {
       Alert.alert('Social sign-in failed', 'Unable to reach the auth server. Check your network and API URL.');
     } finally {

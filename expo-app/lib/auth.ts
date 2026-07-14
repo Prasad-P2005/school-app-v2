@@ -50,7 +50,7 @@ const authStorage = {
  * capture the session token as a Bearer token so it can be attached to fetch.
  */
 export const authClient = createAuthClient({
-  baseURL: API_BASE_URL,
+  baseURL: "https://school-app-v2.onrender.com",
   plugins: [
     expoClient({
       scheme: 'studentapp',
