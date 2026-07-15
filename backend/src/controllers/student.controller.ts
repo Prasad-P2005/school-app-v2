@@ -56,3 +56,9 @@ export const getMe = asyncHandler(async (req: Request, res: Response): Promise<v
   sendSuccess(res, 'Profile fetched', data);
 });
 
+export const setMyStandard = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.setMyStandard(req.user.id, req.body.standardId);
+  sendSuccess(res, 'Standard updated', data);
+});
+

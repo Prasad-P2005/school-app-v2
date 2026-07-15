@@ -62,6 +62,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getMe: () => request<StudentProfile>('/api/student/me'),
 
+  setMyStandard: (standardId: string) =>
+    request<{ standardId: string; standard: Standard }>('/api/student/me/standard', {
+      method: 'POST',
+      body: JSON.stringify({ standardId }),
+    }),
+
   listStandards: () => request<{ items: Standard[] }>('/api/student/standards'),
 
   listSubjects: (standardId: string) =>

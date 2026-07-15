@@ -20,7 +20,8 @@ export default function RootLayout() {
   const router = useRouter();
 
   // Auth gate: redirect between the (auth) group and the authenticated app
-  // based on the presence of a Better Auth session.
+  // based on the presence of a Better Auth session. The `choose-standard`
+  // onboarding route is intentionally left accessible while signed in.
   useEffect(() => {
     if (isPending) return;
     const inAuthGroup = segments[0] === '(auth)';
@@ -44,6 +45,7 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="choose-standard" options={{ title: 'Choose Standard', headerBackTitle: 'Back' }} />
         <Stack.Screen name="standard/[id]" options={{ title: 'Subjects' }} />
         <Stack.Screen name="subject/[id]" options={{ title: 'Chapters' }} />
         <Stack.Screen name="chapter/[id]" options={{ title: 'Chapter' }} />

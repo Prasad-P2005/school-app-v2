@@ -72,6 +72,7 @@ export default function ProfileScreen() {
 
       <Card>
         <Row label="Email verified" icon={icon} value={profile.emailVerified ? 'Yes' : 'No'} />
+        <Row label="Standard" icon={icon} value={profile.standardName ?? 'Not set'} />
         <Row label="Joined" icon={icon} value={new Date(profile.createdAt).toLocaleDateString()} />
         <Row label="User ID" icon={icon} value={profile.id} mono />
       </Card>

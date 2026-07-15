@@ -118,4 +118,8 @@ export interface StudentProfile {
   image: string | null;
   emailVerified: boolean;
   createdAt: string;
+  /** The standard this student chose during onboarding (null until set). */
+  standardId: string | null;
+  standardName: string | null;
+  standardOrder: number | null;
 }

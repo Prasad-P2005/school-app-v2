@@ -10,13 +10,14 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemedText } from '@/components/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
-import type { Standard } from '@/lib/types';
+import type { StudentProfile, Subject } from '@/lib/types';
 
 export default function LearnScreen() {
   const tint = useThemeColor({}, 'tint');
   const icon = useThemeColor({}, 'icon');
 
-  const [standards, setStandards] = useState<Standard[]>([]);
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,10 +25,17 @@ export default function LearnScreen() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.listStandards();
-      setStandards(data.items);
+      const me = await api.getMe();
+      // No standard chosen yet → send the student through onboarding.
+      if (!me.standardId) {
+        router.replace('/choose-standard');
+        return;
+      }
+      setProfile(me);
+      const data = await api.listSubjects(me.standardId);
+      setSubjects(data.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load standards.');
+      setError(err instanceof ApiError ? err.message : 'Failed to load your subjects.');
     } finally {
       setLoading(false);
     }
@@ -37,16 +45,16 @@ export default function LearnScreen() {
     load();
   }, []);
 
-  if (loading) return <Loading label="Loading standards…" />;
+  if (loading) return <Loading label="Loading your standard…" />;
   if (error) return <ErrorView message={error} onRetry={load} />;
 
-  if (standards.length === 0) {
+  if (subjects.length === 0) {
     return (
       <Screen centered>
         <IconSymbol size={48} name="book.fill" color={icon} />
-        <ThemedText type="subtitle">No standards yet</ThemedText>
+        <ThemedText type="subtitle">No subjects yet</ThemedText>
         <ThemedText style={styles.emptyHint}>
-          Content is managed by your school&apos;s admin. Check back soon.
+          Content for {profile?.standardName ?? 'your standard'} is managed by your school&apos;s admin.
         </ThemedText>
       </Screen>
     );
@@ -56,20 +64,21 @@ export default function LearnScreen() {
     <Screen>
       <View style={styles.header}>
         <ThemedText type="title">Learn</ThemedText>
-        <ThemedText style={styles.subtitle}>Pick a standard to browse subjects</ThemedText>
+        <View style={styles.standardRow}>
+          <ThemedText style={styles.subtitle}>
+            Standard: {profile?.standardName ?? '—'}
+          </ThemedText>
+          <Card onPress={() => router.push('/choose-standard')} style={styles.changeCard}>
+            <ThemedText type="link" style={{ color: tint }}>Change</ThemedText>
+          </Card>
+        </View>
       </View>
 
-      {standards.map((standard) => (
-        <Card
-          key={standard.id}
-          onPress={() => router.push(`/standard/${standard.id}`)}
-          style={styles.row}>
+      {subjects.map((subject) => (
+        <Card key={subject.id} onPress={() => router.push(`/subject/${subject.id}`)} style={styles.row}>
           <View style={styles.rowInner}>
-            <View style={[styles.badge, { backgroundColor: `${tint}22` }]}>
-              <ThemedText style={[styles.badgeText, { color: tint }]}>{standard.order}</ThemedText>
-            </View>
-            <View style={styles.rowText}>
-              <ThemedText type="defaultSemiBold">{standard.name}</ThemedText>
+            <View style={styles.text}>
+              <ThemedText type="defaultSemiBold">{subject.name}</ThemedText>
             </View>
             <IconSymbol size={20} name="chevron.right" color={icon} />
           </View>
@@ -84,8 +93,20 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 4,
   },
+  standardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   subtitle: {
     opacity: 0.7,
+    flex: 1,
+  },
+  changeCard: {
+    marginBottom: 0,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   row: {
     marginBottom: 10,
@@ -95,18 +116,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  rowText: {
+  text: {
     flex: 1,
   },
   emptyHint: {
@@ -115,4 +125,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
 });
+
 

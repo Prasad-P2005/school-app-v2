@@ -10,3 +10,7 @@ export const submitTestSchema = z.object({
     )
     .min(0),
 });
+
+export const setStandardSchema = z.object({
+  standardId: z.string().uuid(),
+});

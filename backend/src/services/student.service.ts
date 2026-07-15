@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '../db/index.js';
-import { chapters, options, practices, questions, standards, subjects, tests, topicImages, topics, user } from '../db/schema/index.js';
+import { chapters, options, practices, questions, standards, studentProfiles, subjects, tests, topicImages, topics, user } from '../db/schema/index.js';
 import { NotFoundError } from '../errors/app-error.js';
 
 interface AnswerInput {
@@ -160,12 +160,48 @@ export class StudentService {
 
   async getMe(userId: string) {
     const [me] = await db
-      .select({ id: user.id, name: user.name, email: user.email, image: user.image, emailVerified: user.emailVerified, createdAt: user.createdAt })
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+        standardId: studentProfiles.standardId,
+        standardName: standards.name,
+        standardOrder: standards.order,
+      })
       .from(user)
+      .leftJoin(studentProfiles, eq(studentProfiles.userId, user.id))
+      .leftJoin(standards, and(eq(standards.id, studentProfiles.standardId), isNull(standards.deletedAt)))
       .where(eq(user.id, userId))
       .limit(1);
     if (!me) throw new NotFoundError('User not found');
     return me;
+  }
+
+  /**
+   * Sets (or changes) the authenticated student's chosen standard. Used during
+   * post-signup onboarding and whenever a student switches standard. Validates
+   * that the standard exists and is not soft-deleted before persisting.
+   */
+  async setMyStandard(userId: string, standardId: string) {
+    const [standard] = await db
+      .select({ id: standards.id, name: standards.name, order: standards.order })
+      .from(standards)
+      .where(and(eq(standards.id, standardId), isNull(standards.deletedAt)))
+      .limit(1);
+    if (!standard) throw new NotFoundError('Standard not found');
+
+    await db
+      .insert(studentProfiles)
+      .values({ userId, standardId })
+      .onConflictDoUpdate({
+        target: studentProfiles.userId,
+        set: { standardId, updatedAt: new Date() },
+      });
+
+    return { standardId, standard };
   }
 }
 

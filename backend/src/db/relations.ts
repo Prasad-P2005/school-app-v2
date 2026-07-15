@@ -1,11 +1,12 @@
 import { relations } from 'drizzle-orm';
-import { account, admins, chapters, options, practices, questions, session, standards, subjects, tests, topicImages, topics, user } from './schema/index.js';
+import { account, admins, chapters, options, practices, questions, session, standards, studentProfiles, subjects, tests, topicImages, topics, user } from './schema/index.js';
 
 export const adminsRelations = relations(admins, () => ({}));
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
+  studentProfile: many(studentProfiles),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -18,6 +19,7 @@ export const accountRelations = relations(account, ({ one }) => ({
 
 export const standardsRelations = relations(standards, ({ many }) => ({
   subjects: many(subjects),
+  studentProfiles: many(studentProfiles),
 }));
 
 export const subjectsRelations = relations(subjects, ({ one, many }) => ({
@@ -57,4 +59,9 @@ export const optionsRelations = relations(options, ({ one }) => ({
 
 export const practicesRelations = relations(practices, ({ one }) => ({
   chapter: one(chapters, { fields: [practices.chapterId], references: [chapters.id] }),
+}));
+
+export const studentProfilesRelations = relations(studentProfiles, ({ one }) => ({
+  user: one(user, { fields: [studentProfiles.userId], references: [user.id] }),
+  standard: one(standards, { fields: [studentProfiles.standardId], references: [standards.id] }),
 }));
