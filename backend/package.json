@@ -5,14 +5,17 @@
   "type": "module",
   "main": "src/server.ts",
   "scripts": {
-    "dev": "bun --watch src/server.ts",
-    "start": "bun src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
     "db:generate": "node node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node node_modules/drizzle-kit/bin.cjs migrate",
     "db:studio": "node node_modules/drizzle-kit/bin.cjs studio",
     "db:check": "node node_modules/drizzle-kit/bin.cjs check",
+    "db:setup": "npm run db:migrate && npm run seed:admin",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-    "seed:admin": "bun scripts/seed-admin.ts"
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "seed:data": "tsx scripts/seed-data.ts",
+    "seed": "npm run seed:admin && npm run seed:data"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.6.23",
@@ -42,6 +45,7 @@
     "@types/pg": "^8.11.10",
     "drizzle-kit": "^0.31.4",
     "pino-pretty": "^13.1.3",
+    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
 }

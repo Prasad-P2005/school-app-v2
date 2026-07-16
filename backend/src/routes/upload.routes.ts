@@ -7,10 +7,10 @@ import { uploadMiddleware } from '../middlewares/upload.middleware.js';
 const router = Router();
 
 router.use(authorizeRoles(ROLES.ADMIN));
+
 // Generic media upload → returns a Cloudinary URL (images, videos, audio).
-router.post('/images', uploadMiddleware.single('file'), uploadMedia);
-router.post('/media', uploadMiddleware.single('file'), uploadMedia);
+// `/images` is kept as a legacy alias of `/media`; both share one handler and
+// one middleware chain (no duplication).
+router.post(['/media', '/images'], uploadMiddleware.single('file'), uploadMedia);
 
 export default router;
-
-

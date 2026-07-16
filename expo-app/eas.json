@@ -9,10 +9,18 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "//": "TODO: point at your staging backend over HTTPS.",
+        "EXPO_PUBLIC_API_URL": "https://api.example.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "//": "TODO: point at your production backend over HTTPS (never cleartext http).",
+        "EXPO_PUBLIC_API_URL": "https://api.example.com"
+      }
     }
   },
   "submit": {

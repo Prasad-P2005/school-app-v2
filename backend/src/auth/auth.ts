@@ -94,13 +94,31 @@ const allowedAuthHosts = Array.from(
  */
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: "https://school-app-v2.onrender.com",
-  trustedOrigins: ["studentapp://", "exp://192.168.1.11:8081"],
+  baseURL: env.BETTER_AUTH_URL,
+  trustedOrigins,
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: { user, session, account, verification },
   }),
   emailAndPassword: { enabled: true },
+  session: {
+    // Explicit 7-day session lifetime with a rolling 1-day refresh window.
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
+  },
+  advanced: {
+    // Only send Secure cookies over HTTPS in production; keep them usable over
+    // plain HTTP during local development.
+    useSecureCookies: isProduction,
+    defaultCookieAttributes: {
+      httpOnly: true,
+      // Cross-site auth (web admin + native Expo clients) needs SameSite=None in
+      // production, which requires Secure. Locally use Lax so cookies work over
+      // http://localhost without Secure.
+      sameSite: isProduction ? 'none' : 'lax',
+      secure: isProduction,
+    },
+  },
   socialProviders: {
     google: {
       clientId: env.GOOGLE_CLIENT_ID!,

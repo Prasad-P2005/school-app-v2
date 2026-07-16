@@ -5,7 +5,10 @@ import { createRequestId } from '../utils/request-id.js';
 
 export const requestLoggerMiddleware = pinoHttp({
   logger,
-  genReqId: (req: Request) => req.headers['x-request-id']?.toString() ?? createRequestId(),
+  // `requestIdMiddleware` runs first and sets `req.id` + the `x-request-id`
+  // response header. Reuse that same id here so logs, the response header and
+  // the error middleware all reference one consistent request id.
+  genReqId: (req: Request) => req.id ?? req.headers['x-request-id']?.toString() ?? createRequestId(),
   customLogLevel: (_req, res, error) => {
     if (error) return 'error';
     if (res.statusCode >= 500) return 'error';

@@ -1,11 +1,22 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
+import { Fonts, FontSizes } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+
+export type ThemedTextType =
+  | 'default'
+  | 'title'
+  | 'display'
+  | 'defaultSemiBold'
+  | 'subtitle'
+  | 'link'
+  | 'caption'
+  | 'small';
 
 export type ThemedTextProps = TextProps & {
   lightColor?: string;
   darkColor?: string;
-  type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link';
+  type?: ThemedTextType;
 };
 
 export function ThemedText({
@@ -16,6 +27,7 @@ export function ThemedText({
   ...rest
 }: ThemedTextProps) {
   const color = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
+  const link = useThemeColor({}, 'link');
 
   return (
     <Text
@@ -23,9 +35,12 @@ export function ThemedText({
         { color },
         type === 'default' ? styles.default : undefined,
         type === 'title' ? styles.title : undefined,
+        type === 'display' ? styles.display : undefined,
         type === 'defaultSemiBold' ? styles.defaultSemiBold : undefined,
         type === 'subtitle' ? styles.subtitle : undefined,
-        type === 'link' ? styles.link : undefined,
+        type === 'caption' ? styles.caption : undefined,
+        type === 'small' ? styles.small : undefined,
+        type === 'link' ? [styles.link, { color: link }] : undefined,
         style,
       ]}
       {...rest}
@@ -33,28 +48,49 @@ export function ThemedText({
   );
 }
 
+// Custom fonts need the exact family per weight (Android ignores fontWeight on
+// custom fonts), so weight is expressed through `fontFamily`, not `fontWeight`.
 const styles = StyleSheet.create({
   default: {
-    fontSize: 16,
+    fontSize: FontSizes.body,
     lineHeight: 24,
+    fontFamily: Fonts.regular,
   },
   defaultSemiBold: {
-    fontSize: 16,
+    fontSize: FontSizes.body,
     lineHeight: 24,
-    fontWeight: '600',
+    fontFamily: Fonts.semibold,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    lineHeight: 32,
+    fontSize: FontSizes.title,
+    // lineHeight must exceed fontSize (32) so descenders aren't clipped.
+    lineHeight: 40,
+    fontFamily: Fonts.bold,
+  },
+  display: {
+    fontSize: FontSizes.display,
+    lineHeight: 36,
+    fontFamily: Fonts.bold,
   },
   subtitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: FontSizes.subtitle,
+    lineHeight: 28,
+    fontFamily: Fonts.semibold,
+  },
+  caption: {
+    fontSize: FontSizes.caption,
+    lineHeight: 16,
+    fontFamily: Fonts.regular,
+    opacity: 0.7,
+  },
+  small: {
+    fontSize: FontSizes.small,
+    lineHeight: 18,
+    fontFamily: Fonts.regular,
   },
   link: {
-    lineHeight: 30,
-    fontSize: 16,
-    color: '#0a7ea4',
+    fontSize: FontSizes.body,
+    lineHeight: 24,
+    fontFamily: Fonts.semibold,
   },
 });

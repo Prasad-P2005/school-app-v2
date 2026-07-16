@@ -1,15 +1,27 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const developmentSecret = 'development-better-auth-secret-please-change-this-value';
+// A safe, non-shared fallback secret used ONLY for local `development`. It is
+// long enough to satisfy Better Auth but is explicitly rejected in every other
+// environment (see the superRefine guard below), so it can never ship.
+const developmentSecret = 'development-only-better-auth-secret-do-not-use-in-prod';
+
+// Treat empty-string env vars (e.g. `BETTER_AUTH_SECRET=` in a .env) as unset so
+// the development fallback logic can kick in instead of failing base validation.
+const emptyToUndefined = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().url().optional(),
-  CORS_ORIGIN: z.string().default('*'),
-  BETTER_AUTH_SECRET: z.string().min(32).default(developmentSecret),
+  // No wildcard default: origins must be explicit. Development supplies a safe
+  // localhost fallback below; every other environment must set this explicitly.
+  CORS_ORIGIN: z.preprocess(emptyToUndefined, z.string().optional()),
+  // No baked-in secret default: development falls back to `developmentSecret`
+  // below; all other environments must provide a real secret.
+  BETTER_AUTH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
   BETTER_AUTH_URL: z.string().url().default('http://localhost:4000'),
   BETTER_AUTH_ALLOWED_HOSTS: z.string().optional(),
   BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
@@ -17,13 +29,17 @@ const baseEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
-  ADMIN_EMAILS: z.string().default('admin@example.com,prasad.solithix@gmail.com'),
+  // No personal-email default: admins must be configured explicitly. Empty by
+  // default so a misconfiguration grants nobody admin rather than a real person.
+  ADMIN_EMAILS: z.string().default(''),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
-  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(100),
+  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(25),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   UPLOAD_DIR: z.string().default('uploads'),
   LOG_LEVEL: z.string().default('info'),
 });
@@ -32,42 +48,66 @@ function hasListValue(value: string | undefined): boolean {
   return Boolean(value?.split(',').map((item) => item.trim()).filter(Boolean).length);
 }
 
-export const env = baseEnvSchema.superRefine((value, ctx) => {
-  if (value.NODE_ENV !== 'production') return;
+function isWildcardOrEmpty(value: string | undefined): boolean {
+  return !hasListValue(value) || value === '*' || value?.split(',').map((item) => item.trim()).includes('*') === true;
+}
 
-  if (!value.DATABASE_URL) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['DATABASE_URL'], message: 'DATABASE_URL is required in production' });
-  }
+export const env = baseEnvSchema
+  .transform((value) => {
+    // Apply development-only safe fallbacks. These are deliberately NOT schema
+    // defaults so they can never leak into production/test/staging configs.
+    const isDevelopment = value.NODE_ENV === 'development';
+    return {
+      ...value,
+      CORS_ORIGIN:
+        value.CORS_ORIGIN ??
+        (isDevelopment ? 'http://localhost:8081,http://127.0.0.1:8081' : ''),
+      BETTER_AUTH_SECRET:
+        value.BETTER_AUTH_SECRET ?? (isDevelopment ? developmentSecret : undefined),
+    };
+  })
+  .superRefine((value, ctx) => {
+    // Everything below applies to ALL non-development environments (production,
+    // test, staging, etc.). Only local `development` may use the safe fallbacks.
+    if (value.NODE_ENV === 'development') return;
 
-  if (value.CORS_ORIGIN === '*' || !hasListValue(value.CORS_ORIGIN)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CORS_ORIGIN'], message: 'Set explicit comma-separated origins in production' });
-  }
+    if (!value.BETTER_AUTH_SECRET || value.BETTER_AUTH_SECRET === developmentSecret) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['BETTER_AUTH_SECRET'], message: 'BETTER_AUTH_SECRET must be an explicit, unique secret outside development' });
+    }
 
-  if (value.BETTER_AUTH_SECRET === developmentSecret) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['BETTER_AUTH_SECRET'], message: 'Set a unique production Better Auth secret' });
-  }
+    if (isWildcardOrEmpty(value.CORS_ORIGIN)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CORS_ORIGIN'], message: 'CORS_ORIGIN must list explicit (non-wildcard) origins outside development' });
+    }
 
-  if (!value.BETTER_AUTH_URL.startsWith('https://')) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['BETTER_AUTH_URL'], message: 'BETTER_AUTH_URL must be HTTPS in production' });
-  }
+    // Production-only hard requirements.
+    if (value.NODE_ENV !== 'production') return;
 
-  if (value.GOOGLE_CLIENT_ID && !value.GOOGLE_CLIENT_SECRET) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_CLIENT_SECRET'], message: 'GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set' });
-  }
-  if (value.GOOGLE_CLIENT_SECRET && !value.GOOGLE_CLIENT_ID) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_CLIENT_ID'], message: 'GOOGLE_CLIENT_ID is required when GOOGLE_CLIENT_SECRET is set' });
-  }
-  if (value.GITHUB_CLIENT_ID && !value.GITHUB_CLIENT_SECRET) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GITHUB_CLIENT_SECRET'], message: 'GITHUB_CLIENT_SECRET is required when GITHUB_CLIENT_ID is set' });
-  }
-  if (value.GITHUB_CLIENT_SECRET && !value.GITHUB_CLIENT_ID) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GITHUB_CLIENT_ID'], message: 'GITHUB_CLIENT_ID is required when GITHUB_CLIENT_SECRET is set' });
-  }
+    if (!value.DATABASE_URL) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['DATABASE_URL'], message: 'DATABASE_URL is required in production' });
+    }
 
-  const hasCloudinary = Boolean(value.CLOUDINARY_CLOUD_NAME && value.CLOUDINARY_API_KEY && value.CLOUDINARY_API_SECRET);
-  if (!hasCloudinary) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CLOUDINARY_CLOUD_NAME'], message: 'Cloudinary credentials are required in production for admin media uploads' });
-  }
-}).parse(process.env);
+    if (!value.BETTER_AUTH_URL.startsWith('https://')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['BETTER_AUTH_URL'], message: 'BETTER_AUTH_URL must be HTTPS in production' });
+    }
+
+    if (value.GOOGLE_CLIENT_ID && !value.GOOGLE_CLIENT_SECRET) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_CLIENT_SECRET'], message: 'GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set' });
+    }
+    if (value.GOOGLE_CLIENT_SECRET && !value.GOOGLE_CLIENT_ID) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_CLIENT_ID'], message: 'GOOGLE_CLIENT_ID is required when GOOGLE_CLIENT_SECRET is set' });
+    }
+    if (value.GITHUB_CLIENT_ID && !value.GITHUB_CLIENT_SECRET) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GITHUB_CLIENT_SECRET'], message: 'GITHUB_CLIENT_SECRET is required when GITHUB_CLIENT_ID is set' });
+    }
+    if (value.GITHUB_CLIENT_SECRET && !value.GITHUB_CLIENT_ID) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GITHUB_CLIENT_ID'], message: 'GITHUB_CLIENT_ID is required when GITHUB_CLIENT_SECRET is set' });
+    }
+
+    const hasCloudinary = Boolean(value.CLOUDINARY_CLOUD_NAME && value.CLOUDINARY_API_KEY && value.CLOUDINARY_API_SECRET);
+    if (!hasCloudinary) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CLOUDINARY_CLOUD_NAME'], message: 'Cloudinary credentials are required in production for admin media uploads' });
+    }
+  })
+  .parse(process.env);
 
 export type Env = typeof env;

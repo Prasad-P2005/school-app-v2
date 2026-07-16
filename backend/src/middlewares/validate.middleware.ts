@@ -13,14 +13,18 @@ export function validateRequest(schemas: ValidationSchemas) {
     const errors: unknown[] = [];
 
     if (schemas.params) {
+      // In Express 5 `req.params` is getter-only, so store validated data on a
+      // dedicated field instead of writing it back.
       const result = schemas.params.safeParse(req.params);
-      if (result.success) req.params = result.data;
+      if (result.success) req.validatedParams = result.data;
       else errors.push(...result.error.issues);
     }
 
     if (schemas.query) {
+      // In Express 5 `req.query` is getter-only, so store validated data on a
+      // dedicated field instead of writing it back.
       const result = schemas.query.safeParse(req.query);
-      if (result.success) req.query = result.data;
+      if (result.success) req.validatedQuery = result.data;
       else errors.push(...result.error.issues);
     }
 

@@ -1,79 +1,76 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback } from 'react';
+import { FlatList, RefreshControl, StyleSheet } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card } from '@/components/ui/card';
+import { CourseCard } from '@/components/ui/course-card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
 import { Loading } from '@/components/ui/loading';
-import { Screen } from '@/components/ui/screen';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { ThemedText } from '@/components/themed-text';
+import { accentFor, Spacing } from '@/constants/theme';
+import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import type { ChapterSummary } from '@/lib/types';
 
+/** Lists the chapters within a subject (route title: "Chapters"). */
 export default function ChaptersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const icon = useThemeColor({}, 'icon');
+  const tint = useThemeColor({}, 'tint');
+  const insets = useSafeAreaInsets();
 
-  const [chapters, setChapters] = useState<ChapterSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      const data = await api.listChapters(id, { signal });
+      return data.items;
+    },
+    [id],
+  );
 
-  async function load() {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.listChapters(id);
-      setChapters(data.items);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load chapters.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, [id]);
+  const { data, loading, error, refreshing, refetch } = useApi<ChapterSummary[]>(fetcher, { enabled: !!id });
 
   if (loading) return <Loading label="Loading chapters…" />;
-  if (error) return <ErrorView message={error} onRetry={load} />;
+  if (error) return <ErrorView message={error} onRetry={() => refetch()} />;
 
-  if (chapters.length === 0) {
-    return (
-      <Screen centered>
-        <IconSymbol size={48} name="book.fill" color={icon} />
-        <ThemedText type="subtitle">No chapters yet</ThemedText>
-      </Screen>
-    );
-  }
+  const chapters = data ?? [];
 
   return (
-    <Screen>
-      {chapters.map((chapter) => (
-        <Card key={chapter.id} onPress={() => router.push(`/chapter/${chapter.id}`)} style={styles.row}>
-          <View style={styles.rowInner}>
-            <View style={styles.text}>
-              <ThemedText type="defaultSemiBold">{chapter.title}</ThemedText>
-              {chapter.description ? (
-                <ThemedText style={styles.description} numberOfLines={2}>
-                  {chapter.description}
-                </ThemedText>
-              ) : null}
-            </View>
-            <IconSymbol size={20} name="chevron.right" color={icon} />
-          </View>
-        </Card>
-      ))}
-    </Screen>
+    <FlatList
+      data={chapters}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => refetch(true)} tintColor={tint} colors={[tint]} />
+      }
+      ListEmptyComponent={<EmptyState icon="book" title="No chapters yet" />}
+      renderItem={({ item, index }) => (
+        <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 55).springify().damping(18)}>
+          <CourseCard
+            title={item.title}
+            subtitle={item.description ?? undefined}
+            category={`Chapter ${index + 1}`}
+            icon="book"
+            accent={accentFor(item.id)}
+            variant="soft"
+            style={styles.card}
+            onPress={() => router.push(`/chapter/${item.id}`)}
+            accessibilityHint="Opens this chapter"
+          />
+        </Animated.View>
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  row: { marginBottom: 10 },
-  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  text: { flex: 1, gap: 2 },
-  description: { opacity: 0.7, fontSize: 14 },
+  content: {
+    padding: Spacing.lg,
+    flexGrow: 1,
+    gap: Spacing.md,
+  },
+  card: {
+    marginBottom: 0,
+  },
 });

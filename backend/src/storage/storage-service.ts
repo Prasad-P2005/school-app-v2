@@ -13,13 +13,19 @@ export interface StoredFile {
 }
 
 /**
- * Maps a file mimetype to a Cloudinary resource_type. Cloudinary groups audio
- * under the "video" resource type, so audio/* maps to "video".
+ * Maps a validated, allowlisted mimetype to a Cloudinary resource_type.
+ * Cloudinary groups audio under the "video" resource type, so audio/* maps to
+ * "video". Unexpected/unsupported types are rejected rather than falling back to
+ * Cloudinary's permissive 'auto' — we never let the client's mimetype pick an
+ * arbitrary resource type. The upload middleware already allowlists these
+ * families; this is defence-in-depth for any caller of the storage service.
  */
-function resourceTypeFor(mimetype: string): 'image' | 'video' | 'auto' {
+function resourceTypeFor(mimetype: string): 'image' | 'video' {
   if (mimetype.startsWith('image/')) return 'image';
   if (mimetype.startsWith('video/') || mimetype.startsWith('audio/')) return 'video';
-  return 'auto';
+  throw new ValidationError(
+    `Unsupported file type: ${mimetype}. Only image, video and audio uploads are allowed.`,
+  );
 }
 
 /**

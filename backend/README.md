@@ -56,7 +56,7 @@ All routes are mounted under `/api`.
 - CRUD: `/api/questions`
 - CRUD: `/api/options`
 - CRUD: `/api/practices`
-- Upload: `POST /api/uploads/images`
+- Upload: `POST /api/uploads/media` (legacy alias: `POST /api/uploads/images`)
 
 Protected routes require:
 

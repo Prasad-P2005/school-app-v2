@@ -1,0 +1,29 @@
+# Local PostgreSQL for the school-app backend.
+#   Start:   docker compose up -d
+#   Stop:    docker compose down        (data is kept in the named volume)
+#   Reset:   docker compose down -v      (deletes all data)
+#
+# Credentials here match DATABASE_URL in backend/.env.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: school-app-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: student_app
+    # Host port 5433 (not 5432) so this stays isolated from other local
+    # Postgres instances such as the crms-pg container.
+    ports:
+      - "5433:5432"
+    volumes:
+      - school-app-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d student_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  school-app-pgdata:

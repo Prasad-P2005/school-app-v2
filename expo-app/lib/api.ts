@@ -1,4 +1,4 @@
-import { getBearerToken } from './auth';
+import { authClient, clearBearerToken, getBearerToken } from './auth';
 import { API_BASE_URL } from './config';
 import type {
   AnswerInput,
@@ -23,15 +23,27 @@ export class ApiError extends Error {
     this.status = status;
     this.errors = errors;
   }
+
+  /** True when the session is expired / unauthenticated (HTTP 401). */
+  get isAuthExpired(): boolean {
+    return this.status === 401;
+  }
 }
 
 interface Envelope<T> {
   success: boolean;
   message: string;
   data: T;
+  errors?: unknown[];
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * Per-request options layered on top of the standard fetch init. `signal` (from
+ * RequestInit) lets callers cancel in-flight requests via an AbortController.
+ */
+export type RequestOptions = RequestInit;
+
+async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   const token = await getBearerToken();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -40,8 +52,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-  } catch {
+  } catch (err) {
+    // A DOMException with name 'AbortError' means the caller cancelled the
+    // request (e.g. the screen unmounted); re-throw so callers can ignore it.
+    if (err instanceof Error && err.name === 'AbortError') throw err;
     throw new ApiError('Unable to reach the server. Check your network and API URL.', 0);
+  }
+
+  // Session expired: clear the cached bearer token and end the Better Auth
+  // session so the root auth gate redirects to login.
+  if (res.status === 401) {
+    await clearBearerToken();
+    try {
+      await authClient.signOut();
+    } catch {
+      // Best-effort; clearing the local token already logs the client out.
+    }
+    throw new ApiError('Your session has expired. Please sign in again.', 401);
   }
 
   let body: Envelope<T> | null = null;
@@ -53,44 +80,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok || !body?.success) {
-    throw new ApiError(body?.message ?? 'Request failed', res.status, body?.success === false ? [] : []);
+    throw new ApiError(body?.message ?? 'Request failed', res.status, body?.errors ?? []);
   }
 
   return body.data;
 }
 
 export const api = {
-  getMe: () => request<StudentProfile>('/api/student/me'),
+  getMe: (opts?: RequestOptions) => request<StudentProfile>('/api/student/me', opts),
 
-  setMyStandard: (standardId: string) =>
+  setMyStandard: (standardId: string, opts?: RequestOptions) =>
     request<{ standardId: string; standard: Standard }>('/api/student/me/standard', {
+      ...opts,
       method: 'POST',
       body: JSON.stringify({ standardId }),
     }),
 
-  listStandards: () => request<{ items: Standard[] }>('/api/student/standards'),
+  listStandards: (opts?: RequestOptions) => request<{ items: Standard[] }>('/api/student/standards', opts),
 
-  listSubjects: (standardId: string) =>
-    request<{ items: Subject[] }>(`/api/student/standards/${standardId}/subjects`),
+  listSubjects: (standardId: string, opts?: RequestOptions) =>
+    request<{ items: Subject[] }>(`/api/student/standards/${standardId}/subjects`, opts),
 
-  listChapters: (subjectId: string) =>
-    request<{ items: ChapterSummary[] }>(`/api/student/subjects/${subjectId}/chapters`),
+  listChapters: (subjectId: string, opts?: RequestOptions) =>
+    request<{ items: ChapterSummary[] }>(`/api/student/subjects/${subjectId}/chapters`, opts),
 
-  getChapterDetail: (chapterId: string) =>
-    request<ChapterDetail>(`/api/student/chapters/${chapterId}`),
+  getChapterDetail: (chapterId: string, opts?: RequestOptions) =>
+    request<ChapterDetail>(`/api/student/chapters/${chapterId}`, opts),
 
-  getTopicDetail: (topicId: string) =>
-    request<TopicDetail>(`/api/student/topics/${topicId}`),
+  getTopicDetail: (topicId: string, opts?: RequestOptions) =>
+    request<TopicDetail>(`/api/student/topics/${topicId}`, opts),
 
-  getTestDetail: (testId: string) =>
-    request<TestDetail>(`/api/student/tests/${testId}`),
+  getTestDetail: (testId: string, opts?: RequestOptions) =>
+    request<TestDetail>(`/api/student/tests/${testId}`, opts),
 
-  submitTest: (testId: string, answers: AnswerInput[]) =>
+  submitTest: (testId: string, answers: AnswerInput[], opts?: RequestOptions) =>
     request<TestSubmission>(`/api/student/tests/${testId}/submit`, {
+      ...opts,
       method: 'POST',
       body: JSON.stringify({ answers }),
     }),
 
-  getPracticeDetail: (practiceId: string) =>
-    request<PracticeDetail>(`/api/student/practices/${practiceId}`),
+  getPracticeDetail: (practiceId: string, opts?: RequestOptions) =>
+    request<PracticeDetail>(`/api/student/practices/${practiceId}`, opts),
 };

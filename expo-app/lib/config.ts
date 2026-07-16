@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
  * - native dev fallback: derive http://<expo-host>:4000 from Expo's host URI
  *
  * This lets web use localhost while Android/iOS devices use a LAN-reachable
- * backend URL. If EXPO_PUBLIC_API_URL is localhost on native, the dev fallback
+ * backend URL. If the native or shared URL is localhost, the dev fallback
  * replaces it because a device/emulator cannot reach the host machine through
  * its own localhost.
  */
@@ -49,17 +49,18 @@ function resolveApiUrl(): string {
     return extra?.webApiUrl ?? process.env.EXPO_PUBLIC_WEB_API_URL ?? process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
   }
 
+  // Prefer an explicit native (then shared) URL, but a localhost value can't be
+  // reached from a physical device or emulator — there localhost is the device
+  // itself, not the dev machine — so skip it and derive a LAN-reachable URL from
+  // Expo's Metro host instead. This is why a committed EXPO_PUBLIC_NATIVE_API_URL
+  // of localhost still works on-device in Expo Go.
   const nativeUrl = extra?.nativeApiUrl ?? process.env.EXPO_PUBLIC_NATIVE_API_URL;
-  if (nativeUrl) return nativeUrl;
+  if (nativeUrl && !isLocalhostUrl(nativeUrl)) return nativeUrl;
 
   const sharedUrl = process.env.EXPO_PUBLIC_API_URL;
-  const expoHostUrl = getExpoHostApiUrl();
+  if (sharedUrl && !isLocalhostUrl(sharedUrl)) return sharedUrl;
 
-  if (!sharedUrl || isLocalhostUrl(sharedUrl)) {
-    return expoHostUrl ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
-  }
-
-  return sharedUrl;
+  return getExpoHostApiUrl() ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
 }
 
 export const API_BASE_URL: string = normalizeApiUrl(resolveApiUrl());

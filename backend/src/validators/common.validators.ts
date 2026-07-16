@@ -12,5 +12,5 @@ export const paginationQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).optional(),
 });
 
-export const nullableText = z.string().trim().min(1).optional().nullable();
+/** Shared coercer for positive-integer columns (order, duration, display order). */
 export const positiveOrder = z.coerce.number().int().positive();

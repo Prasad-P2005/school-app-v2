@@ -1,28 +1,60 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { ThemedView } from '@/components/themed-view';
+import { Radius, Shadows, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { PressableScale } from './pressable-scale';
 
 interface CardProps {
   children: ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Override the surface colour (e.g. an accent soft tint). */
+  background?: string;
+  /** Apply the soft drop shadow (default true). */
+  elevated?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
-export function Card({ children, onPress, style }: CardProps) {
-  const borderColor = useThemeColor({}, 'icon');
-  const flatStyle = StyleSheet.flatten(style);
+/**
+ * Rounded, softly-elevated surface. Pressable cards spring on tap via
+ * `PressableScale`. Pass `background` to tint the card with an accent colour.
+ */
+export function Card({
+  children,
+  onPress,
+  style,
+  background,
+  elevated = true,
+  accessibilityLabel,
+  accessibilityHint,
+}: CardProps) {
+  const card = useThemeColor({}, 'card');
+  const shadow = useThemeColor({}, 'shadow');
 
   const content = (
-    <ThemedView style={[styles.card, { borderColor: `${borderColor}22` }, flatStyle]}>{children}</ThemedView>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: background ?? card },
+        elevated ? [Shadows.card, { shadowColor: shadow }] : null,
+        style,
+      ]}>
+      {children}
+    </View>
   );
 
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}>
+      <PressableScale
+        onPress={onPress}
+        scaleTo={0.97}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}>
         {content}
-      </Pressable>
+      </PressableScale>
     );
   }
   return content;
@@ -30,9 +62,8 @@ export function Card({ children, onPress, style }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth ? 1 : 0,
-    marginBottom: 12,
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
   },
 });

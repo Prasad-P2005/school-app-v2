@@ -1,0 +1,19 @@
+{
+  "name": "school-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo orchestrator for the student-app backend and the Expo app",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "install:all": "npm install && npm --prefix backend install && npm --prefix expo-app install",
+    "dev": "concurrently -k -n backend,app -c blue,magenta \"npm:dev:backend\" \"npm:dev:app\"",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:app": "npm --prefix expo-app run start",
+    "db:setup": "npm --prefix backend run db:setup",
+    "seed": "npm --prefix backend run seed",
+    "seed:data": "npm --prefix backend run seed:data"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

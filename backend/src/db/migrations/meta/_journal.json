@@ -15,6 +15,13 @@
       "when": 1784105870715,
       "tag": "0001_late_zuras",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784118187827,
+      "tag": "0002_chilly_unus",
+      "breakpoints": true
     }
   ]
 }

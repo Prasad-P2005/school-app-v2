@@ -1,4 +1,3 @@
-export * from './admins.js';
 export * from './auth.js';
 export * from './standards.js';
 export * from './student-profiles.js';

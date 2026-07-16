@@ -1,24 +1,59 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, type ScrollViewProps, ScrollView } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useThemeColor } from '@/hooks/use-theme-color';
 
 interface ScreenProps extends ScrollViewProps {
   children: ReactNode;
   /** Render an inline (non-scrollable) centred layout instead of a scroll view. */
   centered?: boolean;
+  /** When true, respect the top safe-area inset (use on headerless screens). */
+  edgeTop?: boolean;
+  /** Pull-to-refresh handler. When provided a RefreshControl is wired up. */
+  onRefresh?: () => void;
+  /** Whether a pull-to-refresh is currently in progress. */
+  refreshing?: boolean;
 }
 
 /**
- * Standard screen scaffold: applies the themed background and consistent
- * horizontal padding. Use `centered` for loading/error/empty states.
+ * Standard screen scaffold: applies the themed background, consistent padding
+ * and safe-area insets. `edgeToEdgeEnabled` in app.json draws content under the
+ * system bars, so we always pad the bottom inset and optionally the top inset
+ * on headerless screens. Use `centered` for loading/error/empty states.
  */
-export function Screen({ children, centered = false, contentContainerStyle, ...rest }: ScreenProps) {
+export function Screen({
+  children,
+  centered = false,
+  edgeTop = false,
+  onRefresh,
+  refreshing = false,
+  contentContainerStyle,
+  ...rest
+}: ScreenProps) {
+  const insets = useSafeAreaInsets();
+  const tint = useThemeColor({}, 'tint');
+
+  const insetStyle = {
+    paddingTop: edgeTop ? insets.top + Spacing.lg : Spacing.lg,
+    paddingBottom: insets.bottom + Spacing.xxl,
+  };
+
   if (centered) {
-    return <ThemedView style={[styles.centered, contentContainerStyle]}>{children}</ThemedView>;
+    return (
+      <ThemedView style={[styles.centered, insetStyle, contentContainerStyle]}>{children}</ThemedView>
+    );
   }
   return (
-    <ScrollView contentContainerStyle={[styles.scroll, contentContainerStyle]} {...rest}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.scroll, insetStyle, contentContainerStyle]}
+      refreshControl={
+        onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tint} colors={[tint]} /> : undefined
+      }
+      {...rest}>
       {children}
     </ScrollView>
   );
@@ -26,12 +61,14 @@ export function Screen({ children, centered = false, contentContainerStyle, ...r
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 8,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
   },
   centered: {
     flex: 1,
-    padding: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
   },
 });

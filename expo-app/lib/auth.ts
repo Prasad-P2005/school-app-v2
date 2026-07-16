@@ -50,7 +50,7 @@ const authStorage = {
  * capture the session token as a Bearer token so it can be attached to fetch.
  */
 export const authClient = createAuthClient({
-  baseURL: "https://school-app-v2.onrender.com",
+  baseURL: API_BASE_URL,
   plugins: [
     expoClient({
       scheme: 'studentapp',
@@ -71,7 +71,7 @@ export const authClient = createAuthClient({
 
 let bearerTokenCache: string | null = null;
 
-export async function getBearerToken(): Promise<string> {
+export async function getBearerToken(): Promise<string | null> {
   if (bearerTokenCache) return bearerTokenCache;
 
   const stored = authStorage.getItem(BEARER_KEY);
@@ -89,11 +89,11 @@ export async function getBearerToken(): Promise<string> {
       return token;
     }
   } catch {
-    // No active session; callers will receive an empty token and the server
+    // No active session; callers will receive a null token and the server
     // will reject protected requests with 401.
   }
 
-  return '';
+  return null;
 }
 
 export async function clearBearerToken(): Promise<void> {

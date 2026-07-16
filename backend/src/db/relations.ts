@@ -1,7 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { account, admins, chapters, options, practices, questions, session, standards, studentProfiles, subjects, tests, topicImages, topics, user } from './schema/index.js';
-
-export const adminsRelations = relations(admins, () => ({}));
+import { account, chapters, options, practices, questions, session, standards, studentProfiles, subjects, tests, topicImages, topics, user } from './schema/index.js';
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),

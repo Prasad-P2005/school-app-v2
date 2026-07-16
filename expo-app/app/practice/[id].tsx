@@ -1,50 +1,34 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { ErrorView } from '@/components/ui/error-view';
+import { Icon } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
 import { Screen } from '@/components/ui/screen';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { ThemedText } from '@/components/themed-text';
-import { useThemeColor } from '@/hooks/use-theme-color';
-import { api, ApiError } from '@/lib/api';
+import { Accents, Radius, Spacing } from '@/constants/theme';
+import { useApi } from '@/hooks/use-api';
+import { api } from '@/lib/api';
 import type { PracticeDetail } from '@/lib/types';
+
+const ACCENT = Accents[2]; // orange
 
 export default function PracticeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const tint = useThemeColor({}, 'tint');
 
-  const [practice, setPractice] = useState<PracticeDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  async function load() {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setPractice(await api.getPracticeDetail(id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load practice.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, [id]);
+  const fetcher = useCallback((signal: AbortSignal) => api.getPracticeDetail(id, { signal }), [id]);
+  const { data: practice, loading, error, refreshing, refetch } = useApi<PracticeDetail>(fetcher, { enabled: !!id });
 
   if (loading) return <Loading label="Loading practice…" />;
-  if (error || !practice) return <ErrorView message={error ?? 'Practice unavailable.'} onRetry={load} />;
+  if (error || !practice) return <ErrorView message={error ?? 'Practice unavailable.'} onRetry={() => refetch()} />;
 
   return (
-    <Screen>
+    <Screen onRefresh={() => refetch(true)} refreshing={refreshing}>
       <View style={styles.header}>
-        <View style={styles.iconWrap}>
-          <IconSymbol size={28} name="lightbulb.fill" color={tint} />
+        <View style={[styles.iconWrap, { backgroundColor: ACCENT.soft }]}>
+          <Icon name="bulb" size={30} color={ACCENT.solid} strokeWidth={2} />
         </View>
         <ThemedText type="title">{practice.title}</ThemedText>
       </View>
@@ -64,9 +48,15 @@ export default function PracticeDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  iconWrap: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#888222', alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { marginBottom: 8 },
-  instructions: { fontSize: 16, lineHeight: 24 },
+  header: { alignItems: 'flex-start', gap: Spacing.md, marginBottom: Spacing.lg },
+  iconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTitle: { marginBottom: Spacing.sm },
+  instructions: { fontSize: 16, lineHeight: 26 },
   muted: { opacity: 0.6 },
 });

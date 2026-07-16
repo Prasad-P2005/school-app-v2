@@ -3,12 +3,8 @@ import type { Request, Response } from 'express';
 import { UnauthorizedError } from '../errors/app-error.js';
 import { studentService } from '../services/student.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { getIdParam } from '../utils/pagination.js';
 import { sendSuccess } from '../utils/response.js';
-
-function getIdParam(req: Request): string {
-  const value = req.params.id;
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export const listStandards = asyncHandler(async (_req: Request, res: Response): Promise<void> => {
   const items = await studentService.listStandards();

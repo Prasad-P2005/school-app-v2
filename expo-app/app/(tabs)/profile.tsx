@@ -1,43 +1,29 @@
-import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ErrorView } from '@/components/ui/error-view';
 import { Loading } from '@/components/ui/loading';
 import { Screen } from '@/components/ui/screen';
-import { ThemedText } from '@/components/themed-text';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { api } from '@/lib/api';
 import { authClient, clearBearerToken } from '@/lib/auth';
-import { api, ApiError } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/config';
-import type { StudentProfile } from '@/lib/types';
 
 export default function ProfileScreen() {
   const tint = useThemeColor({}, 'tint');
-  const icon = useThemeColor({}, 'icon');
-  const { data: session } = authClient.useSession();
+  const surface = useThemeColor({}, 'surface');
 
-  const [profile, setProfile] = useState<StudentProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const fetcher = useCallback((signal: AbortSignal) => api.getMe({ signal }), []);
+  const { data: profile, loading, error, refreshing, refetch } = useApi(fetcher);
   const [signingOut, setSigningOut] = useState(false);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      setProfile(await api.getMe());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load profile.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -52,56 +38,67 @@ export default function ProfileScreen() {
   }
 
   if (loading) return <Loading label="Loading profile…" />;
-  if (error || !profile) return <ErrorView message={error ?? 'Profile unavailable.'} onRetry={load} />;
-
-  const initials = (profile.name || profile.email).slice(0, 1).toUpperCase();
+  if (error || !profile) return <ErrorView message={error ?? 'Profile unavailable.'} onRetry={() => refetch()} />;
 
   return (
-    <Screen>
+    <Screen edgeTop onRefresh={() => refetch(true)} refreshing={refreshing}>
       <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: `${tint}22` }]}>
-          {profile.image ? (
-            <Image source={{ uri: profile.image }} style={styles.avatarImage} />
-          ) : (
-            <ThemedText style={[styles.avatarText, { color: tint }]}>{initials}</ThemedText>
-          )}
-        </View>
+        <Avatar name={profile.name} uri={profile.image} size={92} online />
         <ThemedText type="title">{profile.name}</ThemedText>
         <ThemedText style={styles.email}>{profile.email}</ThemedText>
+        <Pressable
+          onPress={() => router.push('/choose-standard')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Change standard">
+          <Badge label={profile.standardName ?? 'Set standard'} icon="school" color={tint} />
+        </Pressable>
       </View>
 
       <Card>
-        <Row label="Email verified" icon={icon} value={profile.emailVerified ? 'Yes' : 'No'} />
-        <Row label="Standard" icon={icon} value={profile.standardName ?? 'Not set'} />
-        <Row label="Joined" icon={icon} value={new Date(profile.createdAt).toLocaleDateString()} />
-        <Row label="User ID" icon={icon} value={profile.id} mono />
+        <Row label="Email verified" value={profile.emailVerified ? 'Yes' : 'No'} first />
+        <Row label="Standard" value={profile.standardName ?? 'Not set'} divider={surface} />
+        <Row label="Joined" value={new Date(profile.createdAt).toLocaleDateString()} divider={surface} />
+        <Row label="User ID" value={profile.id} mono divider={surface} />
       </Card>
 
-      <Card>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Session
-        </ThemedText>
-        <ThemedText style={styles.hint}>
-          {session?.session
-            ? 'You are signed in with a Better Auth session.'
-            : 'No active session.'}
-        </ThemedText>
-      </Card>
+      <Button
+        title="Sign out"
+        variant="danger"
+        icon="logout"
+        loading={signingOut}
+        onPress={handleSignOut}
+        style={styles.signOut}
+      />
 
-      <Button title="Sign out" variant="danger" loading={signingOut} onPress={handleSignOut} style={styles.signOut} />
+      {__DEV__ ? (
+        <ThemedText type="caption" style={styles.apiHint} numberOfLines={1}>
+          Backend: {API_BASE_URL}
+        </ThemedText>
+      ) : null}
 
-      <ThemedText style={styles.apiHint} numberOfLines={1}>
-        Backend: {API_BASE_URL}
-      </ThemedText>
+      <View style={styles.tabSpacer} />
     </Screen>
   );
 }
 
-function Row({ label, value, icon, mono }: { label: string; value: string; icon: string; mono?: boolean }) {
+function Row({
+  label,
+  value,
+  mono,
+  first,
+  divider,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  first?: boolean;
+  divider?: string;
+}) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, !first && divider ? { borderTopColor: divider, borderTopWidth: 1 } : null]}>
       <ThemedText style={styles.rowLabel}>{label}</ThemedText>
-      <ThemedText style={[styles.rowValue, mono ? { fontFamily: 'monospace', fontSize: 12 } : undefined]} numberOfLines={1}>
+      <ThemedText style={[styles.rowValue, mono ? styles.mono : undefined]} numberOfLines={1}>
         {value}
       </ThemedText>
     </View>
@@ -111,42 +108,19 @@ function Row({ label, value, icon, mono }: { label: string; value: string; icon:
 const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 20,
-    marginTop: 8,
-  },
-  avatar: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  avatarImage: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-  },
-  avatarText: {
-    fontSize: 34,
-    fontWeight: '700',
+    gap: Spacing.xs,
+    marginBottom: Spacing.xl,
+    marginTop: Spacing.sm,
   },
   email: {
-    opacity: 0.7,
-  },
-  sectionTitle: {
-    marginBottom: 8,
-  },
-  hint: {
     opacity: 0.7,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    gap: 12,
+    paddingVertical: Spacing.md,
+    gap: Spacing.md,
   },
   rowLabel: {
     opacity: 0.7,
@@ -154,14 +128,21 @@ const styles = StyleSheet.create({
   rowValue: {
     flexShrink: 1,
     textAlign: 'right',
+    fontFamily: Fonts.medium,
+  },
+  mono: {
+    fontFamily: 'monospace',
+    fontSize: 12,
   },
   signOut: {
-    marginTop: 12,
+    marginTop: Spacing.md,
   },
   apiHint: {
     textAlign: 'center',
-    fontSize: 12,
     opacity: 0.5,
-    marginTop: 16,
+    marginTop: Spacing.lg,
+  },
+  tabSpacer: {
+    height: 72,
   },
 });

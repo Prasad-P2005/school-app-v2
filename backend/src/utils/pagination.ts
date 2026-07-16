@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import type { PaginationQuery } from '../types/pagination.js';
 
 const DEFAULT_PAGE = 1;
@@ -29,4 +30,24 @@ export function parsePaginationQuery(query: Record<string, unknown>): Pagination
 
 export function getOffset(page: number, limit: number): number {
   return (page - 1) * limit;
+}
+
+/**
+ * Reads pagination params from a request, preferring the Zod-validated query
+ * stored on `req.validatedQuery` (Express 5 makes `req.query` getter-only, so
+ * the validation middleware no longer writes back to it) and falling back to
+ * the raw `req.query`.
+ */
+export function readPaginationQuery(req: Request): PaginationQuery {
+  const source = (req.validatedQuery ?? req.query) as Record<string, unknown>;
+  return parsePaginationQuery(source);
+}
+
+/**
+ * Extracts the `id` route param as a single string. Express 5 typings allow
+ * string arrays for repeated params, so this normalises to the first value.
+ */
+export function getIdParam(req: Request): string {
+  const value = req.params.id;
+  return Array.isArray(value) ? value[0] : value;
 }

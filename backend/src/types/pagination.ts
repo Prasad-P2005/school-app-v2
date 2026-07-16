@@ -8,6 +8,8 @@ export interface PaginationQuery {
 
 export interface PaginatedResult<T> {
   items: T[];
+  total: number;
+  totalPages: number;
   page: number;
   limit: number;
 }
