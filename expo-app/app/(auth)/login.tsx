@@ -14,14 +14,13 @@ import { Button } from '@/components/ui/button';
 import { GoogleLogo } from '@/components/ui/google-logo';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Logo } from '@/components/ui/logo';
 import { FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
 
 export default function LoginScreen() {
-  const tint = useThemeColor({}, 'tint');
-  const onTint = useThemeColor({}, 'onTint');
   const background = useThemeColor({}, 'background');
   const surface = useThemeColor({}, 'surface');
   const danger = useThemeColor({}, 'danger');
@@ -86,8 +85,8 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
         <View style={styles.header}>
-          <View style={[styles.logo, { backgroundColor: tint }]}>
-            <Icon name="school" size={30} color={onTint} strokeWidth={2} />
+          <View style={styles.logo}>
+            <Logo size={72} />
           </View>
           <ThemedText type="display">Welcome back</ThemedText>
           <ThemedText style={styles.subtitle}>Sign in to continue learning</ThemedText>
@@ -187,11 +186,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   logo: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.md,
   },
   subtitle: {

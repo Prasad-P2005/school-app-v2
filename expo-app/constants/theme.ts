@@ -7,14 +7,13 @@
 import type { TextStyle, ViewStyle } from 'react-native';
 
 /**
- * Brand accent. The vibrant blue from the app's four-colour play palette
- * (red / blue / yellow / purple), used as the primary action colour. It reads
- * well on both light and dark backgrounds; white foreground has sufficient
- * contrast on this hue in both themes.
+ * Brand accent. The cobalt blue from the app logo, used as the primary action
+ * colour. White foreground has strong contrast on this hue (≈7:1); dark mode
+ * uses a lighter tint so it stays legible on dark surfaces.
  */
-const brand = '#2493f5';
-const brandLight = '#2493f5';
-const brandDark = '#54a8ff';
+const brand = '#0140ED';
+const brandLight = '#0140ED';
+const brandDark = '#5b8cff';
 
 /** Deep indigo used for the immersive detail screens (navy in both themes). */
 const navy = '#1b2a6b';

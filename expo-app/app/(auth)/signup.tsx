@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { GoogleLogo } from '@/components/ui/google-logo';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Logo } from '@/components/ui/logo';
 import { FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
@@ -21,8 +22,6 @@ import { authClient } from '@/lib/auth';
 type FieldErrors = { name?: string; email?: string; password?: string; confirm?: string };
 
 export default function SignupScreen() {
-  const tint = useThemeColor({}, 'tint');
-  const onTint = useThemeColor({}, 'onTint');
   const background = useThemeColor({}, 'background');
   const surface = useThemeColor({}, 'surface');
   const danger = useThemeColor({}, 'danger');
@@ -103,8 +102,8 @@ export default function SignupScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
         <View style={styles.header}>
-          <View style={[styles.logo, { backgroundColor: tint }]}>
-            <Icon name="sparkles" size={30} color={onTint} strokeWidth={2} />
+          <View style={styles.logo}>
+            <Logo size={72} />
           </View>
           <ThemedText type="display">Create account</ThemedText>
           <ThemedText style={styles.subtitle}>Start your learning journey</ThemedText>
@@ -234,11 +233,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   logo: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.md,
   },
   subtitle: {

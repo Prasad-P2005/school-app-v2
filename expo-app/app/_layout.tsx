@@ -15,8 +15,8 @@ import 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { AppSplash } from '@/components/ui/app-splash';
 import { Button } from '@/components/ui/button';
-import { Loading } from '@/components/ui/loading';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
 
@@ -25,8 +25,10 @@ export const unstable_settings = {
 };
 
 // Keep the native splash visible until the Poppins fonts have loaded so text
-// never flashes in a fallback system font.
+// never flashes in a fallback system font. Fade it out (rather than cut) so the
+// hand-off to the matching blue <AppSplash> is seamless.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ fade: true, duration: 250 });
 
 /**
  * Root error boundary. Expo Router wraps the whole route tree with this when
@@ -75,16 +77,11 @@ export default function RootLayout() {
     }
   }, [session, isPending, segments, router]);
 
-  // Hold on the native splash until fonts are ready.
+  // Hold on the native (blue) splash until fonts are ready.
   if (!fontsReady) return null;
 
-  if (isPending) {
-    return (
-      <ThemedView style={{ flex: 1 }}>
-        <Loading label="Starting up…" />
-      </ThemedView>
-    );
-  }
+  // Then show the branded splash — same blue — while the auth session resolves.
+  if (isPending) return <AppSplash />;
 
   return (
     <ThemeProvider value={DefaultTheme}>
