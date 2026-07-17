@@ -23,7 +23,15 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v54.0.0/ before 
   two competing scroll regions: dragging over the inner one scrolls it instead of
   the page, so the outer header looks "stuck". Each screen gets exactly **one**
   scroller. For the topic-page `WebView` (`components/rich-content.tsx`) the pattern
-  is: measure content height over the bridge and size the `WebView` to it,
-  `scrollEnabled={false}`, plus `overflow: hidden` and `touch-action: pan-x` in the
-  document CSS so vertical drags fall through to the outer `ScrollView`. If you need
-  a list inside a scroll screen, render plain views (`.map`), not a `FlatList`.
+  is: measure content height over the bridge and size the `WebView` to it, and
+  `scrollEnabled={false}`. On **Android** that is not enough: under the New
+  Architecture (Fabric) the native `WebView` consumes the whole touch stream (RN
+  registers no touch emitter for it), so a drag starting over the content never
+  reaches the outer `ScrollView` and the page won't scroll. The fix is to wrap the
+  `WebView` in a `View` with `pointerEvents={Platform.OS === 'android' ? 'none' : 'auto'}`
+  so the subtree is transparent to touch on Android and the `ScrollView` gets the
+  drag. Cost on Android only: in-content link taps / horizontal equation panning go
+  inert (iOS keeps both). Do **not** reach for `nestedScrollEnabled` to fix this —
+  on Android that prop makes the `WebView` call `requestDisallowInterceptTouchEvent`,
+  which *blocks the parent `ScrollView`* and makes the bug worse. If you need a list
+  inside a scroll screen, render plain views (`.map`), not a `FlatList`.

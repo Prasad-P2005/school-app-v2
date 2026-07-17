@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Linking, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { Fonts, FontSizes } from '@/constants/theme';
@@ -264,7 +264,14 @@ export function RichContent({ content, style }: { content: string; style?: Style
   if (!content?.trim()) return null;
 
   return (
-    <View style={style}>
+    // On Android's New Architecture the native WebView consumes the whole touch
+    // stream (RN registers no touch emitter for it on Fabric), so a drag that
+    // starts over the content never reaches the screen's outer ScrollView — the
+    // page won't scroll. Making the WebView subtree transparent to touches on
+    // Android hands those drags back to the ScrollView. Trade-off: in-content
+    // link taps / horizontal equation panning are inert on Android (iOS keeps
+    // them). The video link is a separate native button, so it's unaffected.
+    <View style={style} pointerEvents={Platform.OS === 'android' ? 'none' : 'auto'}>
       <WebView
         originWhitelist={['*']}
         source={{ html }}
@@ -272,7 +279,13 @@ export function RichContent({ content, style }: { content: string; style?: Style
         // Sized to its content and embedded in the screen's ScrollView, so the
         // WebView never scrolls itself — drags pass through to the outer scroll.
         scrollEnabled={false}
-        nestedScrollEnabled
+        // MUST stay false on Android. Per the react-native-webview docs,
+        // nestedScrollEnabled={true} makes the WebView call
+        // requestDisallowInterceptTouchEvent, which *prevents the parent
+        // ScrollView from scrolling* when a drag starts over the WebView — the
+        // intermittent "can't scroll over the Overview text" bug. Since this
+        // WebView never scrolls itself, it must not claim the gesture.
+        nestedScrollEnabled={false}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"
         setBuiltInZoomControls={false}
