@@ -1,8 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 
-import { Appear } from '@/components/ui/appear';
-import { Logo } from '@/components/ui/logo';
+import { SplashMark } from '@/components/ui/splash-mark';
 import { Brand } from '@/constants/theme';
 
 /**
@@ -10,15 +9,13 @@ import { Brand } from '@/constants/theme';
  * OS splash hides (fonts loaded) but before the auth session has resolved. Its
  * cobalt background matches the native splash configured in app.json, so the
  * hand-off from the system splash to this React view has no colour flash. The
- * logo mark fades in over the same blue.
+ * brand mark draws itself on over the same blue (see `SplashMark`).
  */
 export function AppSplash() {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
-      <Appear offset={0}>
-        <Logo size={132} />
-      </Appear>
+      <SplashMark size={132} />
     </View>
   );
 }
