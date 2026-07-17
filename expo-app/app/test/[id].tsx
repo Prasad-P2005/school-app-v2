@@ -2,10 +2,10 @@ import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ErrorView } from '@/components/ui/error-view';
@@ -119,7 +119,7 @@ export default function TestScreen() {
           </View>
 
           {result ? (
-            <Animated.View entering={FadeInDown.springify().damping(16)}>
+            <Appear>
               <Card
                 background={alpha(passed ? success : danger, 0.1)}
                 elevated={false}
@@ -144,12 +144,12 @@ export default function TestScreen() {
                   style={styles.progress}
                 />
               </Card>
-            </Animated.View>
+            </Appear>
           ) : null}
         </View>
       }
       renderItem={({ item: q, index: qi }) => (
-        <Animated.View entering={FadeInDown.delay(Math.min(qi, 8) * 45).springify().damping(18)}>
+        <Appear delay={Math.min(qi, 8) * 45}>
           <QuestionCard
             question={q}
             index={qi}
@@ -158,7 +158,7 @@ export default function TestScreen() {
             onSelect={selectOption}
             colors={{ tint, icon, danger, success, surface }}
           />
-        </Animated.View>
+        </Appear>
       )}
       ListFooterComponent={
         result ? (
@@ -249,12 +249,10 @@ function QuestionCard({ question, index, selectedId, result, onSelect, colors }:
         })}
       </View>
       {r && r.explanation ? (
-        <Animated.View
-          entering={FadeIn.duration(300)}
-          style={[styles.explanationWrap, { backgroundColor: surface }]}>
+        <Appear offset={0} style={[styles.explanationWrap, { backgroundColor: surface }]}>
           <ThemedText style={styles.explanationLabel}>Explanation</ThemedText>
           <ThemedText style={styles.explanation}>{r.explanation}</ThemedText>
-        </Animated.View>
+        </Appear>
       ) : null}
     </Card>
   );

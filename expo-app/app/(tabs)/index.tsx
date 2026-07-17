@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { Appear } from '@/components/ui/appear';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { CourseCard } from '@/components/ui/course-card';
@@ -49,7 +49,6 @@ export default function LearnScreen() {
   const tint = useThemeColor({}, 'tint');
   const onTint = useThemeColor({}, 'onTint');
   const iconColor = useThemeColor({}, 'icon');
-  const reduceMotion = useReducedMotion();
 
   const [query, setQuery] = useState('');
 
@@ -157,9 +156,7 @@ export default function LearnScreen() {
         )
       }
       renderItem={({ item, index }) => (
-        <Animated.View
-          entering={reduceMotion ? undefined : FadeInDown.delay(Math.min(index, 8) * 55).springify().damping(18)}
-          style={styles.cell}>
+        <Appear delay={Math.min(index, 8) * 55} style={styles.cell}>
           <CourseCard
             title={item.name}
             category="Subject"
@@ -169,7 +166,7 @@ export default function LearnScreen() {
             onPress={() => router.push(`/subject/${item.id}`)}
             accessibilityHint="Opens chapters for this subject"
           />
-        </Animated.View>
+        </Appear>
       )}
     />
   );

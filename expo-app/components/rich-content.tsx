@@ -54,14 +54,19 @@ function buildHtml(content: string, p: Palette): string {
 <script src="${katexJs}"></script>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  /* The WebView is embedded in the topic screen's ScrollView and sized to its
+     content, so its own scrolling stays off (see the RN props below). Belt and
+     braces: overflow hidden stops the document from ever scrolling itself, and
+     touch-action pan-x lets vertical drags fall through to the native ScrollView
+     while still allowing wide equations/tables to pan sideways -- together this
+     guarantees a single scroll and no phantom sticky header. */
+  html, body { margin: 0; padding: 0; overflow: hidden; touch-action: pan-x; }
   body {
     background: ${p.background};
     color: ${p.text};
     font-family: 'Poppins', -apple-system, Roboto, system-ui, sans-serif;
     font-size: ${p.fontSize}px;
     line-height: 1.6;
-    overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
     word-wrap: break-word;
   }

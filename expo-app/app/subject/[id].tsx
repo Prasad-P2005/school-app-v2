@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Appear } from '@/components/ui/appear';
 import { CourseCard } from '@/components/ui/course-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
@@ -46,7 +46,7 @@ export default function ChaptersScreen() {
       }
       ListEmptyComponent={<EmptyState icon="book" title="No chapters yet" />}
       renderItem={({ item, index }) => (
-        <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 55).springify().damping(18)}>
+        <Appear delay={Math.min(index, 8) * 55}>
           <CourseCard
             title={item.title}
             subtitle={item.description ?? undefined}
@@ -58,7 +58,7 @@ export default function ChaptersScreen() {
             onPress={() => router.push(`/chapter/${item.id}`)}
             accessibilityHint="Opens this chapter"
           />
-        </Animated.View>
+        </Appear>
       )}
     />
   );

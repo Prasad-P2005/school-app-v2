@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { Appear } from '@/components/ui/appear';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
@@ -74,9 +74,7 @@ export default function ChooseStandardScreen() {
         const accent = accentFor(standard.id);
         const submitting = submittingId === standard.id;
         return (
-          <Animated.View
-            key={standard.id}
-            entering={FadeInDown.delay(Math.min(index, 10) * 45).springify().damping(18)}>
+          <Appear key={standard.id} delay={Math.min(index, 10) * 45}>
             <Card
               onPress={() => handleSelect(standard)}
               style={styles.card}
@@ -99,7 +97,7 @@ export default function ChooseStandardScreen() {
                 )}
               </View>
             </Card>
-          </Animated.View>
+          </Appear>
         );
       })}
     </Screen>

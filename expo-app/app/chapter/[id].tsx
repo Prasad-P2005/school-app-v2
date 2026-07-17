@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { Appear } from '@/components/ui/appear';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
@@ -108,7 +108,7 @@ interface ItemRowProps {
 function ItemRow({ index, icon, accent, title, meta, metaIcon, onPress }: ItemRowProps) {
   const iconColor = useThemeColor({}, 'icon');
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 45).springify().damping(18)}>
+    <Appear delay={Math.min(index, 10) * 45}>
       <Card onPress={onPress} style={styles.itemCard} accessibilityLabel={title} accessibilityHint="Opens this item">
         <View style={styles.itemRow}>
           <View style={[styles.chip, { backgroundColor: accent.soft }]}>
@@ -130,7 +130,7 @@ function ItemRow({ index, icon, accent, title, meta, metaIcon, onPress }: ItemRo
           <Icon name="chevron-right" size={20} color={iconColor} />
         </View>
       </Card>
-    </Animated.View>
+    </Appear>
   );
 }
 

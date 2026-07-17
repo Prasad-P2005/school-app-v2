@@ -97,6 +97,9 @@ const styles = StyleSheet.create({
   },
   tab: {
     borderRadius: Radius.pill,
+    // Android clips rounded corners only when overflow is hidden; without it
+    // the active-tab pill renders with square corners (web clips natively).
+    overflow: 'hidden',
   },
   tabInner: {
     flexDirection: 'row',
@@ -105,6 +108,7 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.pill,
+    overflow: 'hidden',
   },
   label: {
     fontFamily: Fonts.semibold,
