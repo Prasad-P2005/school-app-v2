@@ -9,13 +9,14 @@ import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AppSplash } from '@/components/ui/app-splash';
+import { SPLASH_MARK_DURATION_MS } from '@/components/ui/splash-mark';
 import { Button } from '@/components/ui/button';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
@@ -60,8 +61,20 @@ export default function RootLayout() {
   });
   const fontsReady = fontsLoaded || !!fontError;
 
+  // Once the native splash hands off (fonts ready), hold the branded <AppSplash>
+  // for the mark's full draw length so the self-drawing animation always plays to
+  // completion. Gating on `isPending` alone cut it off when a warm session
+  // resolved faster than the ~1.14s draw.
+  const [markPlayed, setMarkPlayed] = useState(false);
+
   useEffect(() => {
     if (fontsReady) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsReady]);
+
+  useEffect(() => {
+    if (!fontsReady) return;
+    const timer = setTimeout(() => setMarkPlayed(true), SPLASH_MARK_DURATION_MS);
+    return () => clearTimeout(timer);
   }, [fontsReady]);
 
   // Auth gate: redirect between the (auth) group and the authenticated app
@@ -80,8 +93,9 @@ export default function RootLayout() {
   // Hold on the native (blue) splash until fonts are ready.
   if (!fontsReady) return null;
 
-  // Then show the branded splash — same blue — while the auth session resolves.
-  if (isPending) return <AppSplash />;
+  // Then show the branded splash — same blue — until BOTH the mark has finished
+  // drawing and the auth session has resolved, so the animation is never cut off.
+  if (isPending || !markPlayed) return <AppSplash />;
 
   return (
     <ThemeProvider value={DefaultTheme}>

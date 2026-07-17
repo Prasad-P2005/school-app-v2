@@ -35,3 +35,31 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v54.0.0/ before 
   on Android that prop makes the `WebView` call `requestDisallowInterceptTouchEvent`,
   which *blocks the parent `ScrollView`* and makes the bug worse. If you need a list
   inside a scroll screen, render plain views (`.map`), not a `FlatList`.
+
+## Splash screen
+
+The splash is two stages: the **native** OS splash (expo-splash-screen) that shows
+before JS loads, then a **JS** self-drawing brand mark (`components/ui/app-splash.tsx`
+→ `splash-mark.tsx`) that draws itself over the same cobalt (`#0140ED`). The native
+stage is meant to be a plain blue bridge with **no icon**, so the hand-off to the
+drawing mark has nothing to un-draw.
+
+- **The native splash icon is intentionally transparent — don't "fix" it away.**
+  `@expo/prebuild-config` hardcodes `windowSplashScreenAnimatedIcon → @drawable/splashscreen_logo`
+  plus `android:windowSplashScreenBehavior = icon_preferred`, so Android 12+ *always*
+  reserves and shows a splash icon here; there is no plugin option to omit it. Two
+  traps: giving `expo-splash-screen` **no `image`** leaves the `splashscreen_logo`
+  drawable ungenerated → `resource drawable/splashscreen_logo not found` at
+  `processReleaseResources` (release build fails); giving it a **visible `image`**
+  makes that icon flash for ~1s before the JS mark draws. The fix for both is a
+  fully **transparent** icon: `assets/images/splash-blank.png` (512×512 transparent
+  RGBA) is wired as `image` for both light and dark in `app.json`. It must be a real
+  RGBA PNG — a 1×1 gray+alpha PNG crashes prebuild's Jimp image pipeline. After any
+  change here, regenerate with `npx expo prebuild --clean --platform android` (the
+  `android/` folder is gitignored/generated — never hand-edit or commit it).
+- **The JS draw plays for `SPLASH_MARK_DURATION_MS`, not until auth resolves.** The
+  mark's draw/fill/settle takes ~1.14s; `authClient.useSession()` can resolve
+  `isPending` from SecureStore in far less, which would cut the animation off. The
+  root layout (`app/_layout.tsx`) holds `<AppSplash>` until both the mark's exported
+  duration has elapsed and the session has resolved. If you retune the animation
+  timings in `splash-mark.tsx`, update `SPLASH_MARK_DURATION_MS` alongside them.

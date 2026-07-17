@@ -22,6 +22,15 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 // space (the 1024x1024 viewBox), not the rendered pixel size.
 const MARK_LENGTH = 2710;
 
+// Total time the mark needs to fully draw, flood, and settle: the outline draw
+// (900ms), the fill (starts 700ms, runs 350ms → 1050ms), and the settle bump
+// (starts 880ms, runs 260ms → 1140ms — the last to finish), plus a short hold so
+// the finished mark is seen before the app is revealed. Keep in sync with the
+// withTiming/withDelay values in SplashMark's effect below. The root layout holds
+// the splash for this length instead of gating on the auth session (which can
+// resolve faster than the draw and cut it off).
+export const SPLASH_MARK_DURATION_MS = 1300;
+
 /**
  * Animated splash logo: the white brand mark draws itself onto the cobalt
  * squircle like a single pen stroke, floods solid, then clicks into place with
