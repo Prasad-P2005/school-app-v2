@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+import { RefreshControl, StyleSheet, type ScrollViewProps } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
@@ -47,19 +48,25 @@ export function Screen({
     );
   }
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
+      style={styles.flex}
+      bottomOffset={24}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
       contentContainerStyle={[styles.scroll, insetStyle, contentContainerStyle]}
       refreshControl={
         onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tint} colors={[tint]} /> : undefined
       }
       {...rest}>
       {children}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   scroll: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.sm,

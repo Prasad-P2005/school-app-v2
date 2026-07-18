@@ -139,7 +139,43 @@ export class StudentService {
   async getMe(userId: string) {
     const me = await studentRepository.findMe(userId);
     if (!me) throw new NotFoundError('User not found');
-    return me;
+
+    const parent = me.parentUserId
+      ? {
+          name: me.parentName,
+          relationship: me.parentRelationship,
+          email: me.parentEmail,
+          mobile: me.parentMobile,
+          altContact: me.parentAltContact,
+          verified: Boolean(me.parentVerifiedAt),
+        }
+      : null;
+
+    let nextStep: 'student' | 'parent' | 'otp' | 'complete';
+    if (!me.standardId) nextStep = 'student';
+    else if (!parent) nextStep = 'parent';
+    else if (!parent.verified) nextStep = 'otp';
+    else nextStep = 'complete';
+
+    return {
+      id: me.id,
+      name: me.name,
+      email: me.email,
+      image: me.image,
+      emailVerified: me.emailVerified,
+      createdAt: me.createdAt,
+      standardId: me.standardId,
+      standardName: me.standardName,
+      standardOrder: me.standardOrder,
+      fullName: me.fullName,
+      dob: me.dob,
+      gender: me.gender,
+      schoolName: me.schoolName,
+      section: me.section,
+      rollNumber: me.rollNumber,
+      parent,
+      onboarding: { nextStep, complete: nextStep === 'complete' },
+    };
   }
 
   /**

@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { db } from '../db/index.js';
-import { chapters, options, practices, questions, standards, studentProfiles, subjects, tests, topicImages, topics, user } from '../db/schema/index.js';
+import { chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, tests, topicImages, topics, user } from '../db/schema/index.js';
 
 /**
  * Read-only data access for the student-facing content tree. Every query here
@@ -149,10 +149,24 @@ export const studentRepository = {
         standardId: studentProfiles.standardId,
         standardName: standards.name,
         standardOrder: standards.order,
+        fullName: studentProfiles.fullName,
+        dob: studentProfiles.dob,
+        gender: studentProfiles.gender,
+        schoolName: studentProfiles.schoolName,
+        section: studentProfiles.section,
+        rollNumber: studentProfiles.rollNumber,
+        parentUserId: parentDetails.userId,
+        parentName: parentDetails.name,
+        parentRelationship: parentDetails.relationship,
+        parentEmail: parentDetails.email,
+        parentMobile: parentDetails.mobile,
+        parentAltContact: parentDetails.altContact,
+        parentVerifiedAt: parentDetails.verifiedAt,
       })
       .from(user)
       .leftJoin(studentProfiles, eq(studentProfiles.userId, user.id))
       .leftJoin(standards, and(eq(standards.id, studentProfiles.standardId), isNull(standards.deletedAt)))
+      .leftJoin(parentDetails, eq(parentDetails.userId, user.id))
       .where(eq(user.id, userId))
       .limit(1);
     return me;
@@ -174,6 +188,45 @@ export const studentRepository = {
       .onConflictDoUpdate({
         target: studentProfiles.userId,
         set: { standardId, updatedAt: new Date() },
+      });
+  },
+
+  async upsertProfileDetails(
+    userId: string,
+    data: {
+      standardId: string;
+      fullName: string;
+      dob?: string | null;
+      gender?: string | null;
+      schoolName?: string | null;
+      section?: string | null;
+      rollNumber?: string | null;
+    },
+  ): Promise<void> {
+    await db
+      .insert(studentProfiles)
+      .values({
+        userId,
+        standardId: data.standardId,
+        fullName: data.fullName,
+        dob: data.dob ?? null,
+        gender: data.gender ?? null,
+        schoolName: data.schoolName ?? null,
+        section: data.section ?? null,
+        rollNumber: data.rollNumber ?? null,
+      })
+      .onConflictDoUpdate({
+        target: studentProfiles.userId,
+        set: {
+          standardId: data.standardId,
+          fullName: data.fullName,
+          dob: data.dob ?? null,
+          gender: data.gender ?? null,
+          schoolName: data.schoolName ?? null,
+          section: data.section ?? null,
+          rollNumber: data.rollNumber ?? null,
+          updatedAt: sql`now()`,
+        },
       });
   },
 };

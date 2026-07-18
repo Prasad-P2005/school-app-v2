@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Appear } from '@/components/ui/appear';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { CourseCard } from '@/components/ui/course-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
@@ -47,19 +46,16 @@ function greeting(): string {
 export default function LearnScreen() {
   const insets = useSafeAreaInsets();
   const tint = useThemeColor({}, 'tint');
-  const onTint = useThemeColor({}, 'onTint');
   const iconColor = useThemeColor({}, 'icon');
 
   const [query, setQuery] = useState('');
 
   const fetcher = useCallback(async (signal: AbortSignal): Promise<LearnData> => {
     const me = await api.getMe({ signal });
-    if (!me.standardId) {
-      router.replace('/choose-standard');
-      return { name: me.name, image: me.image, standardName: null, subjects: [] };
-    }
-    const data = await api.listSubjects(me.standardId, { signal });
-    return { name: me.name, image: me.image, standardName: me.standardName, subjects: data.items };
+    // The onboarding gate guarantees a verified profile with a standard set
+    // before the tabs mount, so standardId is present here.
+    const data = await api.listSubjects(me.standardId as string, { signal });
+    return { name: me.fullName ?? me.name, image: me.image, standardName: me.standardName, subjects: data.items };
   }, []);
 
   const { data, loading, error, refreshing, refetch } = useApi(fetcher);
@@ -104,17 +100,7 @@ export default function LearnScreen() {
         onPress={subjects.length > 0 ? () => router.push(`/subject/${subjects[0].id}`) : undefined}
       />
 
-      <View style={styles.sectionRow}>
-        <SectionHeader title="Your subjects" />
-        <Pressable
-          onPress={() => router.push('/choose-standard')}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Change standard"
-          accessibilityHint="Opens the standard selection screen">
-          <Badge label={standardName} icon="school" background={tint} color={onTint} />
-        </Pressable>
-      </View>
+      <SectionHeader title="Your subjects" />
 
       {loading ? (
         <View style={styles.skeletonGrid}>
@@ -193,12 +179,6 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
   },
   skeletonGrid: {
     flexDirection: 'row',

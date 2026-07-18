@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import 'react-native-reanimated';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -77,9 +78,9 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, [fontsReady]);
 
-  // Auth gate: redirect between the (auth) group and the authenticated app
-  // based on the presence of a Better Auth session. The `choose-standard`
-  // onboarding route is intentionally left accessible while signed in.
+  // Auth gate: toggles between the (auth) group and the authenticated app
+  // based on the presence of a Better Auth session. Onboarding routing is
+  // handled separately by the gate inside the (tabs) layout.
   useEffect(() => {
     if (isPending) return;
     const inAuthGroup = segments[0] === '(auth)';
@@ -98,7 +99,8 @@ export default function RootLayout() {
   if (isPending || !markPlayed) return <AppSplash />;
 
   return (
-    <ThemeProvider value={DefaultTheme}>
+    <KeyboardProvider>
+      <ThemeProvider value={DefaultTheme}>
       <Stack
         screenOptions={{
           headerShadowVisible: false,
@@ -109,15 +111,19 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="choose-standard" options={{ title: 'Choose Standard', headerBackTitle: 'Back' }} />
         <Stack.Screen name="subject/[id]" options={{ title: 'Chapters' }} />
         <Stack.Screen name="chapter/[id]" options={{ title: 'Chapter' }} />
         <Stack.Screen name="topic/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="test/[id]" options={{ title: 'Test' }} />
         <Stack.Screen name="practice/[id]" options={{ title: 'Practice' }} />
+        <Stack.Screen name="edit-student" options={{ title: 'Edit student details' }} />
+        <Stack.Screen name="edit-parent" options={{ title: 'Edit parent details' }} />
       </Stack>
       <StatusBar style="dark" />
-    </ThemeProvider>
+      </ThemeProvider>
+    </KeyboardProvider>
   );
 }
 

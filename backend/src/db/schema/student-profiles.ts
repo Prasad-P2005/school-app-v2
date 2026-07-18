@@ -1,4 +1,4 @@
-import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { date, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { user } from './auth.js';
 import { standards } from './standards.js';
@@ -19,5 +19,11 @@ export const studentProfiles = pgTable('student_profiles', {
   standardId: uuid('standard_id')
     .notNull()
     .references(() => standards.id, { onDelete: 'restrict', onUpdate: 'cascade' }),
+  fullName: text('full_name'),
+  dob: date('dob'),
+  gender: text('gender'),
+  schoolName: text('school_name'),
+  section: text('section'),
+  rollNumber: text('roll_number'),
   ...timestamps,
 });

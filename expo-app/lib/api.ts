@@ -4,8 +4,11 @@ import type {
   AnswerInput,
   ChapterDetail,
   ChapterSummary,
+  OnboardingInput,
+  ParentDetailsInput,
   PracticeDetail,
   Standard,
+  StudentDetailsInput,
   StudentProfile,
   Subject,
   TestDetail,
@@ -94,6 +97,40 @@ export const api = {
       ...opts,
       method: 'POST',
       body: JSON.stringify({ standardId }),
+    }),
+
+  saveOnboarding: (payload: OnboardingInput, opts?: RequestOptions) =>
+    request<StudentProfile>('/api/student/me/onboarding', {
+      ...opts,
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  sendParentOtp: (opts?: RequestOptions) =>
+    request<{ sentTo: string; devCode?: string }>('/api/student/me/parent/otp/send', {
+      ...opts,
+      method: 'POST',
+    }),
+
+  verifyParentOtp: (code: string, opts?: RequestOptions) =>
+    request<{ verified: true }>('/api/student/me/parent/otp/verify', {
+      ...opts,
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+
+  updateStudentDetails: (payload: StudentDetailsInput, opts?: RequestOptions) =>
+    request<StudentProfile>('/api/student/me/profile', {
+      ...opts,
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  updateParentDetails: (payload: ParentDetailsInput, opts?: RequestOptions) =>
+    request<StudentProfile>('/api/student/me/parent', {
+      ...opts,
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     }),
 
   listStandards: (opts?: RequestOptions) => request<{ items: Standard[] }>('/api/student/standards', opts),

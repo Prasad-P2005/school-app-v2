@@ -111,6 +111,22 @@ export interface PracticeDetail {
   instructions: string | null;
 }
 
+export type OnboardingStep = 'student' | 'parent' | 'otp' | 'complete';
+
+export interface ParentDetails {
+  name: string;
+  relationship: 'father' | 'mother' | 'guardian';
+  email: string;
+  mobile: string;
+  altContact: string | null;
+  verified: boolean;
+}
+
+export interface Onboarding {
+  nextStep: OnboardingStep;
+  complete: boolean;
+}
+
 export interface StudentProfile {
   id: string;
   name: string;
@@ -118,8 +134,38 @@ export interface StudentProfile {
   image: string | null;
   emailVerified: boolean;
   createdAt: string;
-  /** The standard this student chose during onboarding (null until set). */
   standardId: string | null;
   standardName: string | null;
   standardOrder: number | null;
+  fullName: string | null;
+  dob: string | null;
+  gender: 'male' | 'female' | 'other' | null;
+  schoolName: string | null;
+  section: string | null;
+  rollNumber: string | null;
+  parent: ParentDetails | null;
+  onboarding: Onboarding;
+}
+
+export interface StudentDetailsInput {
+  standardId: string;
+  fullName: string;
+  dob?: string | null;
+  gender?: 'male' | 'female' | 'other' | null;
+  schoolName?: string | null;
+  section?: string | null;
+  rollNumber?: string | null;
+}
+
+export interface ParentDetailsInput {
+  name: string;
+  relationship: 'father' | 'mother' | 'guardian';
+  email: string;
+  mobile: string;
+  altContact?: string | null;
+}
+
+export interface OnboardingInput {
+  student: StudentDetailsInput;
+  parent: ParentDetailsInput;
 }

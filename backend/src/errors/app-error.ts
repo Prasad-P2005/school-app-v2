@@ -23,8 +23,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Forbidden') {
-    super(message, 403);
+  constructor(message = 'Forbidden', errors: unknown[] = []) {
+    super(message, 403, errors);
   }
 }
 
@@ -37,5 +37,11 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   constructor(message = 'Resource already exists', errors: unknown[] = []) {
     super(message, 409, errors);
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests', errors: unknown[] = []) {
+    super(message, 429, errors);
   }
 }

@@ -43,8 +43,8 @@ export default function ProfileScreen() {
   return (
     <Screen edgeTop onRefresh={() => refetch(true)} refreshing={refreshing}>
       <View style={styles.header}>
-        <Avatar name={profile.name} uri={profile.image} size={92} online />
-        <ThemedText type="title">{profile.name}</ThemedText>
+        <Avatar name={profile.fullName ?? profile.name} uri={profile.image} size={92} online />
+        <ThemedText type="title">{profile.fullName ?? profile.name}</ThemedText>
         <ThemedText style={styles.email}>{profile.email}</ThemedText>
         <Pressable
           onPress={() => router.push('/choose-standard')}
@@ -61,6 +61,20 @@ export default function ProfileScreen() {
         <Row label="Joined" value={new Date(profile.createdAt).toLocaleDateString()} divider={surface} />
         <Row label="User ID" value={profile.id} mono divider={surface} />
       </Card>
+
+      <View style={styles.editButtons}>
+        <Button
+          title="Edit student details"
+          variant="secondary"
+          icon="user"
+          onPress={() => router.push('/edit-student')}
+        />
+        <Button
+          title="Edit parent details"
+          variant="secondary"
+          onPress={() => router.push('/edit-parent')}
+        />
+      </View>
 
       <Button
         title="Sign out"
@@ -133,6 +147,10 @@ const styles = StyleSheet.create({
   mono: {
     fontFamily: 'monospace',
     fontSize: 12,
+  },
+  editButtons: {
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
   },
   signOut: {
     marginTop: Spacing.md,
