@@ -239,7 +239,11 @@ async function main(): Promise<void> {
       'No student profiles found — nothing to seed. Onboard a student (or run seed:data + onboarding) first.',
     );
     await pool.end();
-    return;
+    // `pool.end()` is not idempotent — pg-pool throws "Called end on pool more
+    // than once" on a second call. Returning here would fall through to the
+    // unconditional `pool.end()` at the bottom of the file, so exit directly
+    // (the sibling seed scripts do the same after their early teardown).
+    process.exit(0);
   }
 
   const contentByStandard = await loadContentByStandard();

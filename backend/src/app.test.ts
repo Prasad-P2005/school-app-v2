@@ -229,14 +229,18 @@ describe('check-verification-otp enumeration guard', () => {
     });
   });
 
-  it('passes other error codes through unchanged', async () => {
+  it('flattens OTP_EXPIRED, which only a registered email can ever reach', async () => {
+    // request-password-reset deletes the verification row for an unknown user, so
+    // an unregistered email answers USER_NOT_FOUND and never gets far enough to
+    // expire. Letting this code through therefore hands back the same one bit the
+    // other two rewrites exist to withhold.
     const upstream = new Response(JSON.stringify({ message: 'Otp expired', code: 'OTP_EXPIRED' }), {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
     expect(await read(await uniformizeOtpCheckFailure(upstream))).toEqual({
-      status: 400,
-      body: { message: 'Otp expired', code: 'OTP_EXPIRED' },
+      status: UNIFORM_OTP_FAILURE_STATUS,
+      body: UNIFORM_OTP_FAILURE_BODY,
     });
   });
 

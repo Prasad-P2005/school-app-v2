@@ -6,6 +6,14 @@ import { z } from 'zod';
 // environment (see the superRefine guard below), so it can never ship.
 const developmentSecret = 'development-only-better-auth-secret-do-not-use-in-prod';
 
+// The placeholder `.env.example` used to ship for BETTER_AUTH_SECRET. It is 48
+// characters, so it clears `min(32)`, and it is not `developmentSecret`, so the
+// guard below would have accepted it — making "copied .env.example and never
+// replaced this line" the one production misconfiguration that boots cleanly.
+// `.env.example` now ships it blank, but old copies are already out there, so
+// the value stays named here and is rejected outside development for good.
+const placeholderSecret = 'change-this-to-a-unique-32-plus-character-secret';
+
 // Treat empty-string env vars (e.g. `BETTER_AUTH_SECRET=` in a .env) as unset so
 // the development fallback logic can kick in instead of failing base validation.
 const emptyToUndefined = (value: unknown): unknown =>
@@ -110,7 +118,11 @@ export const envSchema = baseEnvSchema
     // test, staging, etc.). Only local `development` may use the safe fallbacks.
     if (value.NODE_ENV === 'development') return;
 
-    if (!value.BETTER_AUTH_SECRET || value.BETTER_AUTH_SECRET === developmentSecret) {
+    if (
+      !value.BETTER_AUTH_SECRET ||
+      value.BETTER_AUTH_SECRET === developmentSecret ||
+      value.BETTER_AUTH_SECRET === placeholderSecret
+    ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['BETTER_AUTH_SECRET'], message: 'BETTER_AUTH_SECRET must be an explicit, unique secret outside development' });
     }
 
@@ -145,6 +157,16 @@ export const envSchema = baseEnvSchema
     const hasCloudinary = Boolean(value.CLOUDINARY_CLOUD_NAME && value.CLOUDINARY_API_KEY && value.CLOUDINARY_API_SECRET);
     if (!hasCloudinary) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CLOUDINARY_CLOUD_NAME'], message: 'Cloudinary credentials are required in production for admin media uploads' });
+    }
+
+    // `getMailer()` falls back to the ConsoleMailer whenever either key is
+    // missing, and that fallback is silent: the reset endpoint still answers
+    // 200 while the code is only printed to stdout and no email is ever sent.
+    // Requiring the pair here is what keeps that fallback a development
+    // convenience rather than a production outage nobody notices.
+    const hasResend = Boolean(value.RESEND_API_KEY && value.RESEND_FROM_EMAIL);
+    if (!hasResend) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['RESEND_API_KEY'], message: 'Resend credentials are required in production to deliver password-reset codes' });
     }
   });
 

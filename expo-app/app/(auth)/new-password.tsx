@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInput, View } from 'react-native';
 
@@ -10,11 +10,18 @@ import { Screen } from '@/components/ui/screen';
 import { FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
+import { clearResetSession, getResetSession } from '@/lib/reset-session';
 
 type FieldErrors = { password?: string; confirm?: string };
 
 export default function NewPasswordScreen() {
-  const { email, code } = useLocalSearchParams<{ email: string; code: string }>();
+  // Read the in-memory store once, on mount — the code arrives from
+  // verify-reset-code that way rather than as a route param, which on web would
+  // park a live reset credential in the address bar. Snapshotting it matters:
+  // `handleReset` clears the store as soon as the code is spent, and re-reading
+  // every render would turn that clear into a redirect fired out from under the
+  // navigation we're already performing.
+  const [session] = useState(getResetSession);
   const danger = useThemeColor({}, 'danger');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -34,15 +41,27 @@ export default function NewPasswordScreen() {
   }
 
   async function handleReset() {
+    // Re-entrancy guard. Both the button and the confirm field's
+    // `onSubmitEditing` call this, and the OTP is single-use: a second request
+    // spends a code the server has already consumed, and if that duplicate
+    // response lands last the user is told the reset failed for a password that
+    // did in fact change. (`session` is null only on a cold deep-link, which the
+    // redirect below handles before the form is ever rendered.)
+    if (loading || !session) return;
     setFormError(null);
     if (!validate()) return;
     setLoading(true);
     try {
       const { error: apiError } = await authClient.emailOtp.resetPassword({
-        email,
-        otp: code,
+        email: session.email,
+        otp: session.code,
         password,
       });
+      // Success or failure, assume this request spent the code — we can't tell
+      // from here, and holding a possibly-dead credential buys nothing. Dropping
+      // it keeps it out of memory and stops a retry replaying it; the error copy
+      // already points at requesting a fresh code.
+      clearResetSession();
       if (apiError) {
         setFormError(
           apiError.message ?? 'Could not reset your password. Request a new code and try again.',
@@ -60,6 +79,11 @@ export default function NewPasswordScreen() {
       setLoading(false);
     }
   }
+
+  // Cold deep-link, or a browser reload that wiped module scope: there is no
+  // verified code to spend, so the form below could only ever fail. Send the
+  // user back to the start of the flow instead of showing it to them.
+  if (!session) return <Redirect href="/(auth)/forgot-password" />;
 
   return (
     <Screen>
@@ -81,6 +105,7 @@ export default function NewPasswordScreen() {
           textContentType="newPassword"
           autoComplete="new-password"
           returnKeyType="next"
+          editable={!loading}
           value={password}
           onChangeText={(v) => {
             setPassword(v);
@@ -98,6 +123,7 @@ export default function NewPasswordScreen() {
           textContentType="newPassword"
           autoComplete="new-password"
           returnKeyType="done"
+          editable={!loading}
           value={confirm}
           onChangeText={(v) => {
             setConfirm(v);

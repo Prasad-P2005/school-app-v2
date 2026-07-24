@@ -1,0 +1,1 @@
+ALTER TABLE "student_profiles" ADD COLUMN "timezone" text DEFAULT 'Asia/Kolkata' NOT NULL;

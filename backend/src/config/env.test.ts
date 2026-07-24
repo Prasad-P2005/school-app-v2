@@ -84,6 +84,8 @@ describe('env schema', () => {
           CLOUDINARY_CLOUD_NAME: 'cloud',
           CLOUDINARY_API_KEY: 'key',
           CLOUDINARY_API_SECRET: 'secret',
+          RESEND_API_KEY: 're_key',
+          RESEND_FROM_EMAIL: 'no-reply@example.com',
         });
         expect(result.success).toBe(false);
         expect(issuePaths(result)).toEqual(['ALLOW_FIXED_OTP']);

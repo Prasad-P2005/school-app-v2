@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
+import { setResetSession } from '@/lib/reset-session';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -21,13 +22,31 @@ export default function VerifyResetCodeScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  // Wall-clock deadline, not a tick count. JS timers are suspended while the app
+  // is backgrounded — and this flow *requires* backgrounding it to go read the
+  // email — so a counter would resume where it paused and still say "Resend code
+  // in 54s" after two minutes in a mail client. `cooldown` is only the rendered
+  // projection of `resendAt`; `resendAt` is the truth.
+  const [resendAt, setResendAt] = useState(() => Date.now() + RESEND_COOLDOWN_SECONDS * 1000);
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+    function sync() {
+      setCooldown(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+    }
+    sync();
+    if (resendAt <= Date.now()) return;
+    const timer = setInterval(sync, 1000);
+    // The ticks we miss are exactly the ones that matter, so recompute from the
+    // deadline the moment we're foregrounded rather than trusting the interval.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [resendAt]);
 
   async function handleVerify() {
     if (!/^\d{6}$/.test(code)) {
@@ -44,10 +63,22 @@ export default function VerifyResetCodeScreen() {
         otp: code,
       });
       if (apiError) {
-        // One message for every failure, by design and now by necessity. This
-        // endpoint distinguished "no such account" from "wrong code", which leaked
-        // whether an email was registered, so the server (see app.ts) now rewrites
-        // both USER_NOT_FOUND and TOO_MANY_ATTEMPTS to a uniform INVALID_OTP.
+        // Transport failures first: a rate-limit or a server fault says nothing
+        // about the digits the user typed, and reporting them as a bad code
+        // sends the user to spend the server's 5 attempts on a code that works.
+        // Same wording as `handleResend` below — same conditions, same remedy.
+        if (apiError.status === 429) {
+          setFormError('Too many attempts. Please try again later.');
+          return;
+        }
+        if (apiError.status >= 500) {
+          setFormError('Something went wrong. Please try again.');
+          return;
+        }
+        // One message for every remaining failure, by design and now by necessity.
+        // This endpoint distinguished "no such account" from "wrong code", which
+        // leaked whether an email was registered, so the server (see app.ts) now
+        // rewrites both USER_NOT_FOUND and TOO_MANY_ATTEMPTS to a uniform INVALID_OTP.
         //
         // That means we can no longer tell "wrong code" from "locked out after too
         // many tries" — so the copy has to serve both, and points at Resend, which
@@ -56,7 +87,12 @@ export default function VerifyResetCodeScreen() {
         setError('That code is incorrect or has expired. Request a new one.');
         return;
       }
-      router.push({ pathname: '/(auth)/new-password', params: { email, code } });
+      // Hand the verified code over in memory, never as a route param: this app
+      // ships to web (`web.output: "static"`), where params are written into the
+      // address bar and left in browser history — a live single-use reset
+      // credential sitting in the URL of a shared or synced browser.
+      setResetSession({ email, code });
+      router.push('/(auth)/new-password');
     } catch {
       setFormError('Unable to reach the auth server. Check your network and API URL.');
     } finally {
@@ -82,6 +118,9 @@ export default function VerifyResetCodeScreen() {
         return;
       }
       setCode('');
+      setResendAt(Date.now() + RESEND_COOLDOWN_SECONDS * 1000);
+      // Set the projection too: the effect only re-syncs after paint, and
+      // without this the button flashes as enabled for a frame.
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch {
       setFormError('Unable to reach the auth server. Check your network and API URL.');

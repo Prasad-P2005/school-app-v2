@@ -49,10 +49,14 @@ const CHECK_VERIFICATION_OTP_PATH = '/api/auth/email-otp/check-verification-otp'
  *  - USER_NOT_FOUND: thrown before the OTP is even looked at, so one unauthenticated
  *    POST with a garbage code tells an attacker whether an email is registered.
  *  - TOO_MANY_ATTEMPTS: only a registered email can ever reach the attempt ceiling.
+ *  - OTP_EXPIRED: only a REGISTERED email can reach it. An unregistered one hits
+ *    USER_NOT_FOUND first, because request-password-reset deletes the verification
+ *    row for an unknown user rather than leaving one to expire — so seeing this
+ *    code at all is a one-bit "this account exists" answer.
  * Deliberately a small allowlist rather than "rewrite every error": a 5xx (dead
  * database) or a VALIDATION_ERROR must still surface as itself, not be masked.
  */
-const ENUMERATION_LEAKING_OTP_CODES = new Set(['USER_NOT_FOUND', 'TOO_MANY_ATTEMPTS']);
+const ENUMERATION_LEAKING_OTP_CODES = new Set(['USER_NOT_FOUND', 'TOO_MANY_ATTEMPTS', 'OTP_EXPIRED']);
 
 /**
  * The one failure shape check-verification-otp is allowed to emit. Copied from what

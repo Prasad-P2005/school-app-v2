@@ -4,6 +4,7 @@ import { betterAuth } from 'better-auth';
 import { bearer, emailOTP } from 'better-auth/plugins';
 
 import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 import { db } from '../db/index.js';
 import { account, session, user, verification } from '../db/schema/index.js';
 import { getMailer, type Mailer } from '../services/mailer.js';
@@ -207,6 +208,25 @@ export const auth = betterAuth({
       // http://localhost without Secure.
       sameSite: isProduction ? 'none' : 'lax',
       secure: isProduction,
+    },
+    // TIMING ORACLE — this is what keeps the enumeration masking honest.
+    // Without a handler here, Better Auth's `runInBackgroundOrAwait` AWAITS the
+    // Resend HTTP call inside the request, while `requestPasswordResetEmailOTP`
+    // returns straight away for an unknown email. The response body is identical
+    // either way (and app.ts flattens the failure codes), but the latency is not:
+    // "slow" means registered, "fast" means not. Handing the promise off here is
+    // what makes both answers cost the same.
+    //
+    // The catch is not optional. `runInBackground` passes the promise to this
+    // handler with no catch of its own (see better-auth's create-context), so a
+    // failed send would otherwise surface as an unhandled rejection and take the
+    // process down. Log it and move on: the user already has their uniform 200.
+    backgroundTasks: {
+      handler: (promise: Promise<unknown>) => {
+        promise.catch((error: unknown) => {
+          logger.error({ err: error }, 'Better Auth background task failed');
+        });
+      },
     },
   },
   socialProviders: {

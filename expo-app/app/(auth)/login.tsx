@@ -32,7 +32,13 @@ export default function LoginScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
-  const [showResetBanner] = useState(reset === '1');
+  // Derived, never snapshotted into state: new-password returns here with
+  // `dismissTo`, which dispatches POP_TO and reuses this route object (same
+  // key), so the screen does not remount and a `useState` initializer would
+  // stay frozen at whatever the params were on first mount — false for every
+  // real reset, true only for a cold deep-link. Reading the live param means
+  // the banner appears on the pop and goes away with the param.
+  const showResetBanner = reset === '1';
 
   const passwordRef = useRef<TextInput>(null);
 

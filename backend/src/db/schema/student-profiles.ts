@@ -25,5 +25,13 @@ export const studentProfiles = pgTable('student_profiles', {
   schoolName: text('school_name'),
   section: text('section'),
   rollNumber: text('roll_number'),
+  /**
+   * IANA zone used to decide which calendar day a study session belongs to.
+   * Analytics (streak, activity heatmap) are day-bucketed, so bucketing in UTC
+   * would split an IST student's evening session across two "days" and break
+   * their streak. Defaults to the zone every current student is in; stored per
+   * student so this stays correct if that ever stops being true.
+   */
+  timezone: text('timezone').notNull().default('Asia/Kolkata'),
   ...timestamps,
 });

@@ -23,6 +23,10 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleSend() {
+    // The button and the field's `onSubmitEditing` can both fire this, and a
+    // second run costs the user a duplicate OTP email *and* a duplicate
+    // verify-reset-code screen on the stack (each success pushes one).
+    if (loading) return;
     const trimmed = email.trim();
     if (!trimmed) {
       setError('Email is required.');
@@ -79,6 +83,7 @@ export default function ForgotPasswordScreen() {
           textContentType="emailAddress"
           autoComplete="email"
           returnKeyType="done"
+          editable={!loading}
           value={email}
           onChangeText={(v) => {
             setEmail(v);

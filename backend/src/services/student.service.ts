@@ -1,13 +1,15 @@
 import { NotFoundError, ValidationError } from '../errors/app-error.js';
 import { studentRepository } from '../repositories/student.repository.js';
 import {
-  addUtcDays,
-  buildActivityWindow,
+  addDaysToKey,
+  buildActivityWindowEndingOn,
   computeStreak,
+  daysBetweenKeys,
   groupCountsByDate,
   roundPercent,
   shouldRecordView,
-  startOfUtcDay,
+  toDateKey,
+  zonedDayStartUtc,
 } from './analytics.util.js';
 
 interface AnswerInput {
@@ -136,6 +138,19 @@ export class StudentService {
         ]);
       }
       selectedOptionByQuestion.set(answer.questionId, answer.optionId);
+    }
+
+    // Every question must be answered. Scoring is out of the full question
+    // count, and the attempt is written to an append-only log that feeds score
+    // history and subject accuracy — so accepting a short payload (a client
+    // retry that drops answers, a truncated request) would permanently record
+    // the unanswered questions as attempted-and-wrong with no way to undo it.
+    // Comparing map size rather than `answers.length` also rejects a payload
+    // that pads its length with duplicate `questionId`s.
+    if (selectedOptionByQuestion.size !== testQuestions.length) {
+      throw new ValidationError('Every question in this test must be answered', [
+        { answered: selectedOptionByQuestion.size, required: testQuestions.length },
+      ]);
     }
 
     let score = 0;
@@ -275,13 +290,20 @@ export class StudentService {
    */
   async getAnalytics(userId: string) {
     const now = new Date();
-    const windowStart = addUtcDays(startOfUtcDay(now), -(ACTIVITY_WINDOW_DAYS - 1));
+    // The timezone decides which calendar day "now" is, so it has to be
+    // resolved before the activity window can be built — hence one round trip
+    // before the parallel batch rather than inside it.
+    const { standardId, timeZone } = await studentRepository.findMyAnalyticsProfile(userId);
 
-    const [scoreRows, accuracyRows, viewTimestamps, standardId] = await Promise.all([
-      studentRepository.listScoresForUser(userId),
-      studentRepository.listSubjectAccuracyForUser(userId),
+    const todayKey = toDateKey(now, timeZone);
+    const windowStartKey = addDaysToKey(todayKey, -(ACTIVITY_WINDOW_DAYS - 1));
+    const windowStart = zonedDayStartUtc(windowStartKey, timeZone);
+
+    const [scoreRows, accuracyRows, viewTimestamps, studyDays] = await Promise.all([
+      standardId ? studentRepository.listScoresForUser(userId, standardId) : [],
+      standardId ? studentRepository.listSubjectAccuracyForUser(userId, standardId) : [],
       studentRepository.listViewTimestampsSince(userId, windowStart),
-      studentRepository.findMyStandardId(userId),
+      studentRepository.listStudyDaysForUser(userId, timeZone),
     ]);
 
     const scores = scoreRows.map((row) => ({
@@ -301,9 +323,26 @@ export class StudentService {
       percent: roundPercent(row.correct, row.attempted),
     }));
 
-    const countsByDate = groupCountsByDate(viewTimestamps);
-    const activity = buildActivityWindow(countsByDate, now, ACTIVITY_WINDOW_DAYS);
-    const streak = computeStreak(activity);
+    const countsByDate = groupCountsByDate(viewTimestamps, timeZone);
+    const activity = buildActivityWindowEndingOn(countsByDate, todayKey, ACTIVITY_WINDOW_DAYS);
+
+    // The streak spans the student's whole history, not the heatmap window:
+    // `studyDays` is one entry per day ever studied, so expanding it into a
+    // contiguous run from their first study day to today lets the same
+    // `computeStreak` report an uncapped current streak and a genuinely
+    // all-time longest.
+    const streak =
+      studyDays.length === 0
+        ? { current: 0, longest: 0 }
+        : computeStreak(
+            buildActivityWindowEndingOn(
+              new Map(studyDays.map((day) => [day, 1])),
+              todayKey,
+              // Guard against a first study day in the future (clock skew on a
+              // client-supplied timestamp would otherwise produce a 0-length run).
+              Math.max(1, daysBetweenKeys(studyDays[0], todayKey) + 1),
+            ),
+          );
 
     let coverage: {
       subjectId: string;

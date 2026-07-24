@@ -301,8 +301,16 @@ export const studentRepository = {
     return row?.value ?? 0;
   },
 
-  /** This user's test attempts, oldest first, joined to the (still-live) test title. */
-  listScoresForUser(userId: string) {
+  /**
+   * This user's test attempts for `standardId`, oldest first, joined to the
+   * (still-live) test title.
+   *
+   * Scoped to one standard because coverage is: a student who switches
+   * standard would otherwise get a score history for subjects that have no
+   * matching coverage meter, and coverage meters for subjects with no history
+   * — two unrelated datasets on one screen.
+   */
+  listScoresForUser(userId: string, standardId: string) {
     return db
       .select({
         testId: testAttempts.testId,
@@ -313,12 +321,18 @@ export const studentRepository = {
       })
       .from(testAttempts)
       .innerJoin(tests, and(eq(tests.id, testAttempts.testId), isNull(tests.deletedAt)))
-      .where(eq(testAttempts.userId, userId))
+      .innerJoin(chapters, and(eq(chapters.id, tests.chapterId), isNull(chapters.deletedAt)))
+      .innerJoin(subjects, and(eq(subjects.id, chapters.subjectId), isNull(subjects.deletedAt)))
+      .where(and(eq(testAttempts.userId, userId), eq(subjects.standardId, standardId)))
       .orderBy(asc(testAttempts.submittedAt));
   },
 
-  /** Attempts aggregated by subject (test -> chapter -> subject), still-live content only. */
-  async listSubjectAccuracyForUser(userId: string): Promise<{ subjectId: string; subjectName: string; correct: number; attempted: number }[]> {
+  /**
+   * Attempts aggregated by subject (test -> chapter -> subject), still-live
+   * content only, scoped to `standardId` for the same reason as
+   * {@link listScoresForUser}.
+   */
+  async listSubjectAccuracyForUser(userId: string, standardId: string): Promise<{ subjectId: string; subjectName: string; correct: number; attempted: number }[]> {
     const rows = await db
       .select({
         subjectId: subjects.id,
@@ -330,7 +344,7 @@ export const studentRepository = {
       .innerJoin(tests, and(eq(tests.id, testAttempts.testId), isNull(tests.deletedAt)))
       .innerJoin(chapters, and(eq(chapters.id, tests.chapterId), isNull(chapters.deletedAt)))
       .innerJoin(subjects, and(eq(subjects.id, chapters.subjectId), isNull(subjects.deletedAt)))
-      .where(eq(testAttempts.userId, userId))
+      .where(and(eq(testAttempts.userId, userId), eq(subjects.standardId, standardId)))
       .groupBy(subjects.id, subjects.name);
     // `sum()` comes back as `string | null` (Postgres numeric); attempts always
     // exist here (the row wouldn't exist otherwise), so null only happens if a
@@ -352,13 +366,40 @@ export const studentRepository = {
     return rows.map((row) => row.viewedAt);
   },
 
-  async findMyStandardId(userId: string): Promise<string | undefined> {
+  /**
+   * Every distinct `YYYY-MM-DD` (in `timeZone`) on which `userId` studied,
+   * ascending, over their whole history.
+   *
+   * The streak is an all-time figure, so it cannot be derived from the 84-day
+   * heatmap window — that would cap a long streak at 84 and erase any past
+   * streak older than the window. Bucketing to a date in SQL keeps this at one
+   * row per study *day* rather than one per view, so it stays small even for a
+   * student with years of history.
+   */
+  async listStudyDaysForUser(userId: string, timeZone: string): Promise<string[]> {
+    const rows = await db
+      .selectDistinct({
+        day: sql<string>`to_char((${topicViews.viewedAt} AT TIME ZONE ${timeZone})::date, 'YYYY-MM-DD')`,
+      })
+      .from(topicViews)
+      .where(eq(topicViews.userId, userId));
+    // `YYYY-MM-DD` sorts lexicographically, so this is a calendar sort.
+    return rows.map((row) => row.day).sort();
+  },
+
+  /**
+   * The two profile fields every analytics query needs: which standard's
+   * content to report on, and which calendar the student's days are measured
+   * against. Fetched together because the timezone has to be known *before*
+   * the activity window can be computed.
+   */
+  async findMyAnalyticsProfile(userId: string): Promise<{ standardId?: string; timeZone: string }> {
     const [row] = await db
-      .select({ standardId: studentProfiles.standardId })
+      .select({ standardId: studentProfiles.standardId, timezone: studentProfiles.timezone })
       .from(studentProfiles)
       .where(eq(studentProfiles.userId, userId))
       .limit(1);
-    return row?.standardId;
+    return { standardId: row?.standardId, timeZone: row?.timezone ?? 'Asia/Kolkata' };
   },
 
   /**
