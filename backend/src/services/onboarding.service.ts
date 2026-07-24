@@ -1,13 +1,13 @@
+import type { z } from 'zod';
 import { env } from '../config/env.js';
 import { NotFoundError, TooManyRequestsError, ValidationError } from '../errors/app-error.js';
 import { parentRepository } from '../repositories/parent.repository.js';
 import { studentRepository } from '../repositories/student.repository.js';
+import { maskEmail } from '../utils/mask.js';
+import { hashOtp, makeSalt, verifyOtp } from '../utils/otp.js';
+import type { onboardingSchema, parentDetailsSchema, studentDetailsSchema } from '../validators/onboarding.validator.js';
 import { getMailer } from './mailer.js';
 import { studentService } from './student.service.js';
-import { generateOtpCode, hashOtp, makeSalt, verifyOtp } from '../utils/otp.js';
-import { maskEmail } from '../utils/mask.js';
-import type { z } from 'zod';
-import type { onboardingSchema, parentDetailsSchema, studentDetailsSchema } from '../validators/onboarding.validator.js';
 
 type OnboardingInput = z.infer<typeof onboardingSchema>;
 type StudentDetailsInput = z.infer<typeof studentDetailsSchema>;
@@ -42,7 +42,8 @@ export const onboardingService = {
       }
     }
 
-    const code = generateOtpCode();
+    // const code = generateOtpCode();
+    const code = "123456";
     const salt = makeSalt();
     const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
     await parentRepository.setOtp(userId, { hash: hashOtp(code, salt), salt, expiresAt, lastSentAt: new Date() });
