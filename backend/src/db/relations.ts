@@ -1,10 +1,12 @@
 import { relations } from 'drizzle-orm';
-import { account, chapters, options, practices, questions, session, standards, studentProfiles, subjects, tests, topicImages, topics, user } from './schema/index.js';
+import { account, chapters, options, practices, questions, session, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from './schema/index.js';
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
   studentProfile: many(studentProfiles),
+  topicViews: many(topicViews),
+  testAttempts: many(testAttempts),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -35,15 +37,27 @@ export const chaptersRelations = relations(chapters, ({ one, many }) => ({
 export const topicsRelations = relations(topics, ({ one, many }) => ({
   chapter: one(chapters, { fields: [topics.chapterId], references: [chapters.id] }),
   images: many(topicImages),
+  views: many(topicViews),
 }));
 
 export const topicImagesRelations = relations(topicImages, ({ one }) => ({
   topic: one(topics, { fields: [topicImages.topicId], references: [topics.id] }),
 }));
 
+export const topicViewsRelations = relations(topicViews, ({ one }) => ({
+  user: one(user, { fields: [topicViews.userId], references: [user.id] }),
+  topic: one(topics, { fields: [topicViews.topicId], references: [topics.id] }),
+}));
+
 export const testsRelations = relations(tests, ({ one, many }) => ({
   chapter: one(chapters, { fields: [tests.chapterId], references: [chapters.id] }),
   questions: many(questions),
+  attempts: many(testAttempts),
+}));
+
+export const testAttemptsRelations = relations(testAttempts, ({ one }) => ({
+  user: one(user, { fields: [testAttempts.userId], references: [user.id] }),
+  test: one(tests, { fields: [testAttempts.testId], references: [tests.id] }),
 }));
 
 export const questionsRelations = relations(questions, ({ one, many }) => ({

@@ -11,6 +11,7 @@ import { PressableScale } from './pressable-scale';
 /** Route name → icon mapping for the tab bar. */
 const TAB_ICONS: Record<string, IconName> = {
   index: 'book',
+  analytics: 'chart',
   profile: 'user',
 };
 

@@ -1,10 +1,33 @@
 import { NotFoundError, ValidationError } from '../errors/app-error.js';
 import { studentRepository } from '../repositories/student.repository.js';
+import {
+  addUtcDays,
+  buildActivityWindow,
+  computeStreak,
+  groupCountsByDate,
+  roundPercent,
+  shouldRecordView,
+  startOfUtcDay,
+} from './analytics.util.js';
 
 interface AnswerInput {
   questionId: string;
   optionId: string;
 }
+
+/** How far back the activity heatmap / streak window looks, ending today. */
+const ACTIVITY_WINDOW_DAYS = 84;
+
+/**
+ * A repeat view of the same topic by the same user inside this window is not
+ * persisted as a new row. `POST /topics/:id/view` is called from a content
+ * screen and could plausibly fire on every focus/re-render; without a
+ * debounce a student idly sitting on one topic would flood `topic_views` and
+ * inflate their own activity heatmap for a single sitting. 10 minutes is
+ * roughly "still the same viewing session" while still letting a genuine
+ * second visit later the same day count as its own engagement.
+ */
+const VIEW_DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Read-only, student-facing access to the learning content plus test submission.
@@ -70,7 +93,7 @@ export class StudentService {
     };
   }
 
-  async submitTest(testId: string, answers: AnswerInput[]) {
+  async submitTest(userId: string, testId: string, answers: AnswerInput[]) {
     const test = await studentRepository.findTest(testId);
     if (!test) throw new NotFoundError('Test not found');
 
@@ -126,6 +149,10 @@ export class StudentService {
       if (isCorrect) score += 1;
       return { questionId: q.id, question: q.question, selectedOptionId, correctOptionId, isCorrect, explanation: q.explanation };
     });
+
+    // Persisted so /analytics can derive score history and subject accuracy.
+    // Fire-and-forget-free: awaited, but never changes the response shape below.
+    await studentRepository.createTestAttempt(userId, testId, score, testQuestions.length, new Date());
 
     return { testId, score, total: testQuestions.length, results };
   }
@@ -190,6 +217,129 @@ export class StudentService {
     await studentRepository.upsertMyStandard(userId, standardId);
 
     return { standardId, standard };
+  }
+
+  /**
+   * Records a topic view, subject to the dedupe window above. Validates the
+   * topic exists and is not soft-deleted before writing. Always resolves to
+   * `{ recorded: true }` — the client only cares that the visit was
+   * acknowledged; the dedupe decision is an internal write-amplification
+   * guard, not something the caller needs to react to.
+   */
+  async recordTopicView(userId: string, topicId: string): Promise<{ recorded: true }> {
+    const topic = await studentRepository.findTopic(topicId);
+    if (!topic) throw new NotFoundError('Topic not found');
+
+    const now = new Date();
+    const lastView = await studentRepository.findLatestTopicView(userId, topicId);
+    if (shouldRecordView(lastView?.viewedAt, now, VIEW_DEDUPE_WINDOW_MS)) {
+      await studentRepository.recordTopicView(userId, topicId, now);
+    }
+
+    return { recorded: true };
+  }
+
+  /**
+   * The single most recently viewed (still-live) topic, plus how far the
+   * student has progressed through its subject. `null` when the student has
+   * never viewed a topic.
+   */
+  async getOngoingProgress(userId: string) {
+    const latest = await studentRepository.findLatestActiveTopicView(userId);
+    if (!latest) return null;
+
+    const [subjectViewedTopics, subjectTotalTopics] = await Promise.all([
+      studentRepository.countViewedTopicsInSubject(userId, latest.subjectId),
+      studentRepository.countTopicsInSubject(latest.subjectId),
+    ]);
+
+    return {
+      topicId: latest.topicId,
+      topicTitle: latest.topicTitle,
+      chapterId: latest.chapterId,
+      chapterTitle: latest.chapterTitle,
+      subjectId: latest.subjectId,
+      subjectName: latest.subjectName,
+      viewedAt: latest.viewedAt.toISOString(),
+      subjectViewedTopics,
+      subjectTotalTopics,
+      subjectPercent: roundPercent(subjectViewedTopics, subjectTotalTopics),
+    };
+  }
+
+  /**
+   * Score history, subject accuracy, the activity heatmap, study streak, and
+   * per-subject topic coverage for the authenticated student. See
+   * `analytics.util.ts` for the pure math (percent rounding, the contiguous
+   * activity window, streak counting).
+   */
+  async getAnalytics(userId: string) {
+    const now = new Date();
+    const windowStart = addUtcDays(startOfUtcDay(now), -(ACTIVITY_WINDOW_DAYS - 1));
+
+    const [scoreRows, accuracyRows, viewTimestamps, standardId] = await Promise.all([
+      studentRepository.listScoresForUser(userId),
+      studentRepository.listSubjectAccuracyForUser(userId),
+      studentRepository.listViewTimestampsSince(userId, windowStart),
+      studentRepository.findMyStandardId(userId),
+    ]);
+
+    const scores = scoreRows.map((row) => ({
+      testId: row.testId,
+      title: row.title,
+      score: row.score,
+      total: row.total,
+      percent: roundPercent(row.score, row.total),
+      submittedAt: row.submittedAt.toISOString(),
+    }));
+
+    const subjectAccuracy = accuracyRows.map((row) => ({
+      subjectId: row.subjectId,
+      subjectName: row.subjectName,
+      correct: row.correct,
+      attempted: row.attempted,
+      percent: roundPercent(row.correct, row.attempted),
+    }));
+
+    const countsByDate = groupCountsByDate(viewTimestamps);
+    const activity = buildActivityWindow(countsByDate, now, ACTIVITY_WINDOW_DAYS);
+    const streak = computeStreak(activity);
+
+    let coverage: {
+      subjectId: string;
+      subjectName: string;
+      viewedTopics: number;
+      totalTopics: number;
+      percent: number;
+    }[] = [];
+
+    if (standardId) {
+      const [subjectList, totalsBySubject, viewedBySubject] = await Promise.all([
+        studentRepository.listSubjects(standardId),
+        studentRepository.countTopicsBySubjectForStandard(standardId),
+        studentRepository.countViewedTopicsBySubjectForStandard(userId, standardId),
+      ]);
+
+      const totalMap = new Map(totalsBySubject.map((row) => [row.subjectId, row.total]));
+      const viewedMap = new Map(viewedBySubject.map((row) => [row.subjectId, row.viewed]));
+
+      // Iterate `subjectList` (every subject in the standard), not the count
+      // queries — that's what guarantees a subject with zero views/topics
+      // still appears, at 0%, instead of being silently dropped.
+      coverage = subjectList.map((subject) => {
+        const totalTopics = totalMap.get(subject.id) ?? 0;
+        const viewedTopics = viewedMap.get(subject.id) ?? 0;
+        return {
+          subjectId: subject.id,
+          subjectName: subject.name,
+          viewedTopics,
+          totalTopics,
+          percent: roundPercent(viewedTopics, totalTopics),
+        };
+      });
+    }
+
+    return { scores, subjectAccuracy, activity, streak, coverage };
   }
 }
 

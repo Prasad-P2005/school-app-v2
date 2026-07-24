@@ -37,7 +37,8 @@ export const getTestDetail = asyncHandler(async (req: Request, res: Response): P
 });
 
 export const submitTest = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const data = await studentService.submitTest(getIdParam(req), req.body.answers);
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.submitTest(req.user.id, getIdParam(req), req.body.answers);
   sendSuccess(res, 'Test submitted', data);
 });
 
@@ -56,5 +57,23 @@ export const setMyStandard = asyncHandler(async (req: Request, res: Response): P
   if (!req.user) throw new UnauthorizedError('Authentication required');
   const data = await studentService.setMyStandard(req.user.id, req.body.standardId);
   sendSuccess(res, 'Standard updated', data);
+});
+
+export const recordTopicView = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.recordTopicView(req.user.id, getIdParam(req));
+  sendSuccess(res, 'View recorded', data);
+});
+
+export const getOngoingProgress = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.getOngoingProgress(req.user.id);
+  sendSuccess(res, 'Ongoing progress fetched', data);
+});
+
+export const getAnalytics = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.getAnalytics(req.user.id);
+  sendSuccess(res, 'Analytics fetched', data);
 });
 

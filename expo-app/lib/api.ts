@@ -1,9 +1,11 @@
 import { authClient, clearBearerToken, getBearerToken } from './auth';
 import { API_BASE_URL } from './config';
 import type {
+  Analytics,
   AnswerInput,
   ChapterDetail,
   ChapterSummary,
+  OngoingTopic,
   OnboardingInput,
   ParentDetailsInput,
   PracticeDetail,
@@ -159,4 +161,18 @@ export const api = {
 
   getPracticeDetail: (practiceId: string, opts?: RequestOptions) =>
     request<PracticeDetail>(`/api/student/practices/${practiceId}`, opts),
+
+  /**
+   * Records that the student opened a topic. Fire-and-forget: callers should not
+   * block rendering on it, and a failure here must never surface to the student —
+   * a missed view costs a row in the activity heatmap, nothing more.
+   */
+  recordTopicView: (topicId: string, opts?: RequestOptions) =>
+    request<{ recorded: true }>(`/api/student/topics/${topicId}/view`, { ...opts, method: 'POST' }),
+
+  /** The topic to resume, or `null` when the student has no history yet. */
+  getOngoingTopic: (opts?: RequestOptions) =>
+    request<OngoingTopic | null>('/api/student/progress/ongoing', opts),
+
+  getAnalytics: (opts?: RequestOptions) => request<Analytics>('/api/student/analytics', opts),
 };

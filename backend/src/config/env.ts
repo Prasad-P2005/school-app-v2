@@ -12,7 +12,24 @@ const emptyToUndefined = (value: unknown): unknown =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 const baseEnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // DELIBERATELY has no default. `development` is the most permissive mode this
+  // app has (safe-secret fallback, wildcard-ish CORS fallback, the fixed OTP),
+  // so defaulting to it means a deployment that simply forgets to set NODE_ENV
+  // silently skips every production guard below. Fail closed instead: no
+  // NODE_ENV, no boot.
+  NODE_ENV: z.enum(['development', 'test', 'production'], {
+    required_error:
+      'NODE_ENV must be set explicitly to one of: development, test, production. ' +
+      'There is no default — an unset NODE_ENV would otherwise select the most permissive (development) mode.',
+    invalid_type_error: 'NODE_ENV must be one of: development, test, production',
+  }),
+  // Second key for the development fixed OTP (see DEV_FIXED_OTP in auth/auth.ts).
+  // Only the exact string `true` enables it, and the superRefine below rejects it
+  // outright unless NODE_ENV is `development`.
+  ALLOW_FIXED_OTP: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim().toLowerCase() === 'true'),
   PORT: z.coerce.number().int().positive().default(4000),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().url().optional(),
@@ -57,7 +74,12 @@ function isWildcardOrEmpty(value: string | undefined): boolean {
   return !hasListValue(value) || value === '*' || value?.split(',').map((item) => item.trim()).includes('*') === true;
 }
 
-export const env = baseEnvSchema
+/**
+ * The full environment schema (base + development fallbacks + cross-field rules).
+ * Exported so the rules can be unit-tested against synthetic environments without
+ * mutating `process.env` of the running test process.
+ */
+export const envSchema = baseEnvSchema
   .transform((value) => {
     // Apply development-only safe fallbacks. These are deliberately NOT schema
     // defaults so they can never leak into production/test/staging configs.
@@ -72,6 +94,18 @@ export const env = baseEnvSchema
     };
   })
   .superRefine((value, ctx) => {
+    // Belt and braces for the development fixed OTP: `getFixedOtp()` already
+    // requires BOTH keys, but make the dangerous combination unrepresentable so
+    // it cannot exist even for a moment outside local development.
+    if (value.ALLOW_FIXED_OTP && value.NODE_ENV !== 'development') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ALLOW_FIXED_OTP'],
+        message:
+          'ALLOW_FIXED_OTP may only be true when NODE_ENV=development. It makes every password-reset code the same fixed value.',
+      });
+    }
+
     // Everything below applies to ALL non-development environments (production,
     // test, staging, etc.). Only local `development` may use the safe fallbacks.
     if (value.NODE_ENV === 'development') return;
@@ -112,7 +146,19 @@ export const env = baseEnvSchema
     if (!hasCloudinary) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CLOUDINARY_CLOUD_NAME'], message: 'Cloudinary credentials are required in production for admin media uploads' });
     }
-  })
-  .parse(process.env);
+  });
+
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  // Fail closed with a message that names each offending variable, so a missing
+  // NODE_ENV reads as "set this" rather than a raw Zod dump.
+  const details = parsedEnv.error.issues
+    .map((issue) => `  - ${issue.path.join('.') || '(env)'}: ${issue.message}`)
+    .join('\n');
+  throw new Error(`Invalid environment configuration:\n${details}`);
+}
+
+export const env = parsedEnv.data;
 
 export type Env = typeof env;

@@ -1,7 +1,7 @@
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -32,6 +32,16 @@ export default function TopicDetailScreen() {
 
   const fetcher = useCallback((signal: AbortSignal) => api.getTopicDetail(id, { signal }), [id]);
   const { data: topic, loading, error, refetch } = useApi<TopicDetail>(fetcher, { enabled: !!id });
+
+  // Record the visit for the Continue-learning card and the analytics tab.
+  // Deliberately fire-and-forget: this must never block the render or surface an
+  // error to the student — a dropped view costs one cell in the activity heatmap
+  // and nothing else. The server de-duplicates repeat views of the same topic
+  // within a short window, so re-mounting this screen won't inflate the stats.
+  useEffect(() => {
+    if (!id) return;
+    api.recordTopicView(id).catch(() => {});
+  }, [id]);
 
   if (loading) return <Loading label="Loading topic…" />;
   if (error || !topic) return <ErrorView message={error ?? 'Topic unavailable.'} onRetry={() => refetch()} />;

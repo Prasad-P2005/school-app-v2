@@ -21,6 +21,98 @@ function parseCorsOrigins(value: string): string[] {
     .filter(Boolean);
 }
 
+/** emailOTP plugin routes that exist only because the plugin is on. See createApp. */
+const DISABLED_AUTH_PATHS = new Set([
+  '/api/auth/sign-in/email-otp',
+  '/api/auth/email-otp/send-verification-otp',
+]);
+
+/**
+ * Normalizes a request path before the DISABLED_AUTH_PATHS lookup so the block
+ * can't be dodged by a trivially different spelling of the same path: collapses
+ * duplicate slashes, lowercases, and strips a trailing slash. This is an exact-
+ * match key normalization, not a prefix match — a path that merely starts with a
+ * disabled path (e.g. `/api/auth/sign-in/email-otp-extra`) normalizes to itself
+ * and still won't be in the Set.
+ */
+function normalizeAuthPath(path: string): string {
+  const collapsed = path.replace(/\/{2,}/g, '/').toLowerCase();
+  return collapsed.length > 1 && collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed;
+}
+
+/** The single path whose failure responses are flattened. Nothing else is touched. */
+const CHECK_VERIFICATION_OTP_PATH = '/api/auth/email-otp/check-verification-otp';
+
+/**
+ * Error codes that reveal whether an account exists, purely by being different
+ * from `INVALID_OTP`:
+ *  - USER_NOT_FOUND: thrown before the OTP is even looked at, so one unauthenticated
+ *    POST with a garbage code tells an attacker whether an email is registered.
+ *  - TOO_MANY_ATTEMPTS: only a registered email can ever reach the attempt ceiling.
+ * Deliberately a small allowlist rather than "rewrite every error": a 5xx (dead
+ * database) or a VALIDATION_ERROR must still surface as itself, not be masked.
+ */
+const ENUMERATION_LEAKING_OTP_CODES = new Set(['USER_NOT_FOUND', 'TOO_MANY_ATTEMPTS']);
+
+/**
+ * The one failure shape check-verification-otp is allowed to emit. Copied from what
+ * Better Auth's `reset-password` already returns for a bad code (400 + this body),
+ * so step 1 and step 3 of the reset flow leak the same amount: nothing.
+ */
+export const UNIFORM_OTP_FAILURE_STATUS = 400;
+export const UNIFORM_OTP_FAILURE_BODY = { message: 'Invalid OTP', code: 'INVALID_OTP' };
+
+/**
+ * Rewrites the account-enumerating failures of check-verification-otp into the
+ * uniform `INVALID_OTP` response. Success responses are returned untouched (their
+ * body is never even read); so are 5xx, redirects and any error code not in the
+ * allowlist above.
+ *
+ * Exported for tests.
+ */
+export async function uniformizeOtpCheckFailure(response: Response): Promise<Response> {
+  // `response.ok` is not enough on its own — only 4xx/5xx carry an error body, and
+  // rebuilding a 204/304 with a body would throw.
+  if (response.status < 400) return response;
+
+  const raw = await response.text();
+  const headers = new Headers(response.headers);
+  // The body length may change below, and Node sets it for us either way.
+  headers.delete('content-length');
+
+  let code: unknown;
+  try {
+    code = (JSON.parse(raw) as { code?: unknown }).code;
+  } catch {
+    code = undefined;
+  }
+
+  if (typeof code === 'string' && ENUMERATION_LEAKING_OTP_CODES.has(code)) {
+    headers.set('content-type', 'application/json');
+    return new Response(JSON.stringify(UNIFORM_OTP_FAILURE_BODY), {
+      status: UNIFORM_OTP_FAILURE_STATUS,
+      headers,
+    });
+  }
+
+  // Not a leaking code: replay the original response verbatim (its body stream has
+  // already been consumed, so it has to be rebuilt).
+  return new Response(raw, { status: response.status, statusText: response.statusText, headers });
+}
+
+/**
+ * Better Auth's request handler with the enumeration rewrite applied to exactly one
+ * path. Everything else — including the rest of the reset flow — is passed straight
+ * through, same object, untouched.
+ */
+async function handleAuthRequest(request: Request): Promise<Response> {
+  const response = await auth.handler(request);
+  if (normalizeAuthPath(new URL(request.url).pathname) !== CHECK_VERIFICATION_OTP_PATH) {
+    return response;
+  }
+  return uniformizeOtpCheckFailure(response);
+}
+
 export function createApp() {
   const app = express();
   const corsOrigins = parseCorsOrigins(env.CORS_ORIGIN);
@@ -66,8 +158,27 @@ export function createApp() {
   // Strict brute-force guard on the auth endpoints, mounted BEFORE the Better
   // Auth handler so login/signup/password traffic is actually throttled.
   app.use('/api/auth', authRateLimitMiddleware);
+  // The emailOTP plugin is enabled only for password reset, but it also mounts
+  // passwordless sign-in routes. Those would let anyone with inbox access sign in
+  // without a password, widening the auth surface beyond what was asked for, so
+  // they are closed here rather than left exposed and unused.
+  //
+  // NOTE: this blocklist is defence in depth, NOT the security boundary. The plugin
+  // also mounts /email-otp/verify-email, /email-otp/request-email-change,
+  // /email-otp/change-email and the deprecated /forget-password/email-otp alias,
+  // none of which are listed here. What actually keeps those inert is the
+  // `type !== 'forget-password'` guard in createSendVerificationOTP (auth/auth.ts):
+  // no OTP of any other type is ever delivered. Read that comment before touching
+  // either place.
+  app.use((req, res, next) => {
+    if (DISABLED_AUTH_PATHS.has(normalizeAuthPath(req.path))) {
+      res.status(404).json({ success: false, message: 'Not found', errors: [] });
+      return;
+    }
+    next();
+  });
   // Better Auth handler must run before JSON body parsing so it can read the raw request body.
-  app.all('/api/auth/*splat', toNodeHandler(auth));
+  app.all('/api/auth/*splat', toNodeHandler(handleAuthRequest));
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));

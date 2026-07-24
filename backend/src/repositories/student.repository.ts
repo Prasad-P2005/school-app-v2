@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNull, sql, sum } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 
 import { db } from '../db/index.js';
-import { chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, tests, topicImages, topics, user } from '../db/schema/index.js';
+import { chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
 
 /**
  * Read-only data access for the student-facing content tree. Every query here
@@ -228,5 +229,163 @@ export const studentRepository = {
           updatedAt: sql`now()`,
         },
       });
+  },
+
+  // --- Progress / analytics ---------------------------------------------
+
+  /** Most recent view of `topicId` by `userId`, if any (used for the write-time dedupe check). */
+  async findLatestTopicView(userId: string, topicId: string) {
+    const [row] = await db
+      .select({ viewedAt: topicViews.viewedAt })
+      .from(topicViews)
+      .where(and(eq(topicViews.userId, userId), eq(topicViews.topicId, topicId)))
+      .orderBy(desc(topicViews.viewedAt))
+      .limit(1);
+    return row;
+  },
+
+  async recordTopicView(userId: string, topicId: string, viewedAt: Date): Promise<void> {
+    await db.insert(topicViews).values({ id: uuidv7(), userId, topicId, viewedAt });
+  },
+
+  async createTestAttempt(userId: string, testId: string, score: number, total: number, submittedAt: Date): Promise<void> {
+    await db.insert(testAttempts).values({ id: uuidv7(), userId, testId, score, total, submittedAt });
+  },
+
+  /**
+   * The most recent view whose topic/chapter/subject are all still live. Inner
+   * joins (each filtered on `deletedAt IS NULL`) mean a view of since-deleted
+   * content is simply excluded from the result, so the query naturally falls
+   * through to the next most recent still-valid view instead of surfacing
+   * dangling content.
+   */
+  async findLatestActiveTopicView(userId: string) {
+    const [row] = await db
+      .select({
+        topicId: topics.id,
+        topicTitle: topics.title,
+        chapterId: chapters.id,
+        chapterTitle: chapters.title,
+        subjectId: subjects.id,
+        subjectName: subjects.name,
+        viewedAt: topicViews.viewedAt,
+      })
+      .from(topicViews)
+      .innerJoin(topics, and(eq(topics.id, topicViews.topicId), isNull(topics.deletedAt)))
+      .innerJoin(chapters, and(eq(chapters.id, topics.chapterId), isNull(chapters.deletedAt)))
+      .innerJoin(subjects, and(eq(subjects.id, chapters.subjectId), isNull(subjects.deletedAt)))
+      .where(eq(topicViews.userId, userId))
+      .orderBy(desc(topicViews.viewedAt))
+      .limit(1);
+    return row;
+  },
+
+  /** Distinct non-deleted topics of `subjectId` the user has ever viewed. */
+  async countViewedTopicsInSubject(userId: string, subjectId: string): Promise<number> {
+    const [row] = await db
+      .select({ value: countDistinct(topicViews.topicId) })
+      .from(topicViews)
+      .innerJoin(topics, and(eq(topics.id, topicViews.topicId), isNull(topics.deletedAt)))
+      .innerJoin(chapters, and(eq(chapters.id, topics.chapterId), isNull(chapters.deletedAt)))
+      .where(and(eq(topicViews.userId, userId), eq(chapters.subjectId, subjectId)));
+    return row?.value ?? 0;
+  },
+
+  /** Total non-deleted topics (under non-deleted chapters) in `subjectId`. */
+  async countTopicsInSubject(subjectId: string): Promise<number> {
+    const [row] = await db
+      .select({ value: count() })
+      .from(topics)
+      .innerJoin(chapters, and(eq(chapters.id, topics.chapterId), isNull(chapters.deletedAt)))
+      .where(and(eq(chapters.subjectId, subjectId), isNull(topics.deletedAt)));
+    return row?.value ?? 0;
+  },
+
+  /** This user's test attempts, oldest first, joined to the (still-live) test title. */
+  listScoresForUser(userId: string) {
+    return db
+      .select({
+        testId: testAttempts.testId,
+        title: tests.title,
+        score: testAttempts.score,
+        total: testAttempts.total,
+        submittedAt: testAttempts.submittedAt,
+      })
+      .from(testAttempts)
+      .innerJoin(tests, and(eq(tests.id, testAttempts.testId), isNull(tests.deletedAt)))
+      .where(eq(testAttempts.userId, userId))
+      .orderBy(asc(testAttempts.submittedAt));
+  },
+
+  /** Attempts aggregated by subject (test -> chapter -> subject), still-live content only. */
+  async listSubjectAccuracyForUser(userId: string): Promise<{ subjectId: string; subjectName: string; correct: number; attempted: number }[]> {
+    const rows = await db
+      .select({
+        subjectId: subjects.id,
+        subjectName: subjects.name,
+        correct: sum(testAttempts.score),
+        attempted: sum(testAttempts.total),
+      })
+      .from(testAttempts)
+      .innerJoin(tests, and(eq(tests.id, testAttempts.testId), isNull(tests.deletedAt)))
+      .innerJoin(chapters, and(eq(chapters.id, tests.chapterId), isNull(chapters.deletedAt)))
+      .innerJoin(subjects, and(eq(subjects.id, chapters.subjectId), isNull(subjects.deletedAt)))
+      .where(eq(testAttempts.userId, userId))
+      .groupBy(subjects.id, subjects.name);
+    // `sum()` comes back as `string | null` (Postgres numeric); attempts always
+    // exist here (the row wouldn't exist otherwise), so null only happens if a
+    // driver quirk returns it — treat that as 0 rather than propagate NaN.
+    return rows.map((row) => ({
+      subjectId: row.subjectId,
+      subjectName: row.subjectName,
+      correct: Number(row.correct ?? 0),
+      attempted: Number(row.attempted ?? 0),
+    }));
+  },
+
+  /** Raw view timestamps for `userId` on/after `since`, for activity-heatmap bucketing. */
+  async listViewTimestampsSince(userId: string, since: Date): Promise<Date[]> {
+    const rows = await db
+      .select({ viewedAt: topicViews.viewedAt })
+      .from(topicViews)
+      .where(and(eq(topicViews.userId, userId), gte(topicViews.viewedAt, since)));
+    return rows.map((row) => row.viewedAt);
+  },
+
+  async findMyStandardId(userId: string): Promise<string | undefined> {
+    const [row] = await db
+      .select({ standardId: studentProfiles.standardId })
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, userId))
+      .limit(1);
+    return row?.standardId;
+  },
+
+  /**
+   * Total non-deleted topics per subject of `standardId`, for EVERY subject
+   * (including ones with zero chapters/topics) — the left joins mean a subject
+   * with nothing under it still produces a row with `total: 0` rather than
+   * being dropped, which is what lets coverage list untouched subjects at 0%.
+   */
+  async countTopicsBySubjectForStandard(standardId: string): Promise<{ subjectId: string; total: number }[]> {
+    return db
+      .select({ subjectId: subjects.id, total: count(topics.id) })
+      .from(subjects)
+      .leftJoin(chapters, and(eq(chapters.subjectId, subjects.id), isNull(chapters.deletedAt)))
+      .leftJoin(topics, and(eq(topics.chapterId, chapters.id), isNull(topics.deletedAt)))
+      .where(and(eq(subjects.standardId, standardId), isNull(subjects.deletedAt)))
+      .groupBy(subjects.id);
+  },
+
+  /** Distinct viewed topics per subject of `standardId` for this user (subjects with 0 views are simply absent — the caller defaults them to 0). */
+  async countViewedTopicsBySubjectForStandard(userId: string, standardId: string): Promise<{ subjectId: string; viewed: number }[]> {
+    return db
+      .select({ subjectId: subjects.id, viewed: countDistinct(topicViews.topicId) })
+      .from(subjects)
+      .innerJoin(chapters, and(eq(chapters.subjectId, subjects.id), isNull(chapters.deletedAt)))
+      .innerJoin(topics, and(eq(topics.chapterId, chapters.id), isNull(topics.deletedAt)))
+      .innerJoin(topicViews, and(eq(topicViews.topicId, topics.id), eq(topicViews.userId, userId)))
+      .where(and(eq(subjects.standardId, standardId), isNull(subjects.deletedAt)))
+      .groupBy(subjects.id);
   },
 };

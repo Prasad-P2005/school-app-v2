@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -24,12 +24,15 @@ export default function LoginScreen() {
   const background = useThemeColor({}, 'background');
   const surface = useThemeColor({}, 'surface');
   const danger = useThemeColor({}, 'danger');
+  const success = useThemeColor({}, 'success');
+  const { reset } = useLocalSearchParams<{ reset?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
+  const [showResetBanner] = useState(reset === '1');
 
   const passwordRef = useRef<TextInput>(null);
 
@@ -93,6 +96,18 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.form}>
+          {showResetBanner && !formError ? (
+            <View
+              style={[
+                styles.errorBanner,
+                { backgroundColor: success + '18', borderColor: success + '40' },
+              ]}>
+              <Icon name="check-circle" size={18} color={success} />
+              <ThemedText style={[styles.errorBannerText, { color: success }]}>
+                Password updated — sign in with your new password.
+              </ThemedText>
+            </View>
+          ) : null}
           {formError ? (
             <View style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
               <Icon name="x-circle" size={18} color={danger} />
@@ -132,6 +147,10 @@ export default function LoginScreen() {
             onSubmitEditing={handleEmailSignIn}
             error={errors.password}
           />
+
+          <Link href="/(auth)/forgot-password" push style={styles.forgotLink}>
+            <ThemedText type="link">Forgot password?</ThemedText>
+          </Link>
 
           <Button title="Sign in" size="lg" loading={loading} onPress={handleEmailSignIn} style={styles.submit} />
         </View>
@@ -196,6 +215,9 @@ const styles = StyleSheet.create({
   },
   submit: {
     marginTop: Spacing.sm,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
   },
   errorBanner: {
     flexDirection: 'row',

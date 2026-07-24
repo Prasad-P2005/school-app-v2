@@ -169,3 +169,72 @@ export interface OnboardingInput {
   student: StudentDetailsInput;
   parent: ParentDetailsInput;
 }
+
+/* ── Progress & analytics ─────────────────────────────────────────────────── */
+
+/**
+ * The topic the student was last on, with how far they are through that
+ * subject. `null` from the API when they have never opened a topic.
+ */
+export interface OngoingTopic {
+  topicId: string;
+  topicTitle: string;
+  chapterId: string;
+  chapterTitle: string;
+  subjectId: string;
+  subjectName: string;
+  /** ISO timestamp of the most recent view. */
+  viewedAt: string;
+  subjectViewedTopics: number;
+  subjectTotalTopics: number;
+  /** 0-100, rounded. */
+  subjectPercent: number;
+}
+
+/** One completed test, oldest first. Drives the score trend line. */
+export interface ScorePoint {
+  testId: string;
+  title: string;
+  score: number;
+  total: number;
+  /** 0-100, rounded. */
+  percent: number;
+  submittedAt: string;
+}
+
+/** Accuracy across every test attempted within one subject. */
+export interface SubjectAccuracy {
+  subjectId: string;
+  subjectName: string;
+  correct: number;
+  attempted: number;
+  /** 0-100, rounded. */
+  percent: number;
+}
+
+/** One calendar day of study activity. Drives the heatmap. */
+export interface ActivityDay {
+  /** YYYY-MM-DD, local to the server. */
+  date: string;
+  topicViews: number;
+}
+
+/** How much of a subject's topics have been opened at least once. */
+export interface SubjectCoverage {
+  subjectId: string;
+  subjectName: string;
+  viewedTopics: number;
+  totalTopics: number;
+  /** 0-100, rounded. */
+  percent: number;
+}
+
+export interface Analytics {
+  /** Chronological, oldest first. Empty until the first test is submitted. */
+  scores: ScorePoint[];
+  subjectAccuracy: SubjectAccuracy[];
+  /** A contiguous run of days ending today — gaps are present with 0, not omitted. */
+  activity: ActivityDay[];
+  streak: { current: number; longest: number };
+  coverage: SubjectCoverage[];
+}

@@ -74,6 +74,18 @@ export default function ProfileScreen() {
           variant="secondary"
           onPress={() => router.push('/edit-parent')}
         />
+        <Button
+          title="View intro"
+          variant="secondary"
+          icon="sparkles"
+          onPress={() => router.push('/intro?replay=1')}
+        />
+        <Button
+          title="View analytics"
+          variant="secondary"
+          icon="chart"
+          onPress={() => router.push('/analytics')}
+        />
       </View>
 
       <Button

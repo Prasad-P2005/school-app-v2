@@ -36,8 +36,13 @@ router.get('/standards/:id/subjects', requireVerified, validateRequest({ params:
 router.get('/subjects/:id/chapters', requireVerified, validateRequest({ params: idParamsSchema }), studentController.listChapters);
 router.get('/chapters/:id', requireVerified, validateRequest({ params: idParamsSchema }), studentController.getChapterDetail);
 router.get('/topics/:id', requireVerified, validateRequest({ params: idParamsSchema }), studentController.getTopicDetail);
+router.post('/topics/:id/view', requireVerified, validateRequest({ params: idParamsSchema }), studentController.recordTopicView);
 router.get('/tests/:id', requireVerified, validateRequest({ params: idParamsSchema }), studentController.getTestDetail);
 router.post('/tests/:id/submit', requireVerified, validateRequest({ params: idParamsSchema, body: submitTestSchema }), studentController.submitTest);
 router.get('/practices/:id', requireVerified, validateRequest({ params: idParamsSchema }), studentController.getPracticeDetail);
+
+// --- Progress / analytics ---
+router.get('/progress/ongoing', requireVerified, studentController.getOngoingProgress);
+router.get('/analytics', requireVerified, studentController.getAnalytics);
 
 export default router;

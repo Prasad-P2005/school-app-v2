@@ -84,8 +84,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (isPending) return;
     const inAuthGroup = segments[0] === '(auth)';
-    if (!session && !inAuthGroup) {
-      router.replace('/(auth)/login');
+    const onIntro = segments[0] === 'intro';
+    if (!session && !inAuthGroup && !onIntro) {
+      router.replace('/intro');
     } else if (session && inAuthGroup) {
       router.replace('/(tabs)');
     }
@@ -112,6 +113,7 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+        <Stack.Screen name="intro" options={{ headerShown: false }} />
         <Stack.Screen name="choose-standard" options={{ title: 'Choose Standard', headerBackTitle: 'Back' }} />
         <Stack.Screen name="subject/[id]" options={{ title: 'Chapters' }} />
         <Stack.Screen name="chapter/[id]" options={{ title: 'Chapter' }} />

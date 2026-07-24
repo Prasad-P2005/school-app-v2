@@ -5,6 +5,7 @@ import IconBook from '@tabler/icons-react-native/IconBook';
 import IconBrandGoogle from '@tabler/icons-react-native/IconBrandGoogle';
 import IconBulb from '@tabler/icons-react-native/IconBulb';
 import IconCalendar from '@tabler/icons-react-native/IconCalendar';
+import IconChartBar from '@tabler/icons-react-native/IconChartBar';
 import IconCheck from '@tabler/icons-react-native/IconCheck';
 import IconChevronDown from '@tabler/icons-react-native/IconChevronDown';
 import IconChevronLeft from '@tabler/icons-react-native/IconChevronLeft';
@@ -69,6 +70,7 @@ export const ICON_MAP = {
   mail: IconMail,
   lock: IconLock,
   calendar: IconCalendar,
+  chart: IconChartBar,
   alert: IconAlertTriangle,
   refresh: IconRefresh,
   sparkles: IconSparkles,
