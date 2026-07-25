@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+import { isValidFromAddress } from '../utils/email-address.js';
+
 // A safe, non-shared fallback secret used ONLY for local `development`. It is
 // long enough to satisfy Better Auth but is explicitly rejected in every other
 // environment (see the superRefine guard below), so it can never ship.
@@ -18,6 +20,15 @@ const placeholderSecret = 'change-this-to-a-unique-32-plus-character-secret';
 // the development fallback logic can kick in instead of failing base validation.
 const emptyToUndefined = (value: unknown): unknown =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+// As above, but also strips surrounding whitespace from the kept value. Used for
+// values pasted into a hosting dashboard, where a stray space or newline rides
+// along and would otherwise fail validation for no visible reason.
+const trimmedOrUndefined = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
 
 const baseEnvSchema = z.object({
   // DELIBERATELY has no default. `development` is the most permissive mode this
@@ -68,7 +79,24 @@ const baseEnvSchema = z.object({
   UPLOAD_DIR: z.string().default('uploads'),
   LOG_LEVEL: z.string().default('info'),
   RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().email().optional(),
+  // Accepts BOTH sender forms Resend's `from` field takes: a bare
+  // `noreply@school.com` and the display-name form `School App
+  // <noreply@school.com>`. Validating this as a bare email alone was the wrong
+  // contract — Resend's own docs use the display-name form, so the documented,
+  // working value failed boot with an unhelpful "Invalid email". The trim also
+  // absorbs the whitespace a dashboard paste commonly leaves behind, and a
+  // blank value is treated as unset so it falls through to the "credentials are
+  // required in production" message rather than the same opaque "Invalid email".
+  RESEND_FROM_EMAIL: z.preprocess(
+    trimmedOrUndefined,
+    z
+      .string()
+      .refine(isValidFromAddress, {
+        message:
+          'must be an email address ("noreply@school.com") or a display-name address ("School App <noreply@school.com>")',
+      })
+      .optional(),
+  ),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(10),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),

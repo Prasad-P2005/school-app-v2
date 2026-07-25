@@ -92,4 +92,70 @@ describe('env schema', () => {
       }
     });
   });
+
+  /**
+   * Regression: a production deploy died at boot with only
+   * "RESEND_FROM_EMAIL: Invalid email" because the field was validated as a
+   * bare address, while Resend's documented (and widely copied) sender value is
+   * the display-name form. The env var was set correctly; the schema was wrong.
+   */
+  describe('RESEND_FROM_EMAIL accepts every sender form Resend accepts', () => {
+    const productionBase = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://user:pass@localhost:5432/app',
+      BETTER_AUTH_URL: 'https://api.example.com',
+      BETTER_AUTH_SECRET: 'a-real-unique-secret-value-that-is-long-enough',
+      CORS_ORIGIN: 'https://app.example.com',
+      CLOUDINARY_CLOUD_NAME: 'cloud',
+      CLOUDINARY_API_KEY: 'key',
+      CLOUDINARY_API_SECRET: 'secret',
+      RESEND_API_KEY: 're_key',
+    };
+
+    function parseWithFrom(value: string | undefined) {
+      return envSchema.safeParse({ ...productionBase, RESEND_FROM_EMAIL: value });
+    }
+
+    it('accepts a bare address', () => {
+      expect(parseWithFrom('noreply@school.com').success).toBe(true);
+    });
+
+    it('accepts the display-name form used throughout Resend documentation', () => {
+      const result = parseWithFrom('School App <noreply@school.com>');
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.RESEND_FROM_EMAIL).toBe('School App <noreply@school.com>');
+      }
+    });
+
+    it('accepts a quoted display name', () => {
+      expect(parseWithFrom('"Springfield High" <noreply@school.com>').success).toBe(true);
+    });
+
+    it('tolerates the whitespace a dashboard paste leaves behind', () => {
+      const result = parseWithFrom('  noreply@school.com\n');
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.RESEND_FROM_EMAIL).toBe('noreply@school.com');
+    });
+
+    it('still rejects a genuinely malformed address, and says what is accepted', () => {
+      const result = parseWithFrom('not-an-email');
+      expect(result.success).toBe(false);
+      expect(issuePaths(result)).toContain('RESEND_FROM_EMAIL');
+      if (!result.success) {
+        const message = result.error.issues.find(
+          (issue) => issue.path[0] === 'RESEND_FROM_EMAIL',
+        )?.message;
+        expect(message).toMatch(/display-name address/);
+      }
+    });
+
+    it('treats a blank value as unset, reporting the actionable missing-credentials error', () => {
+      // Previously a blank string produced the same opaque "Invalid email" as a
+      // malformed one, pointing the operator at the wrong problem entirely.
+      const result = parseWithFrom('');
+      expect(result.success).toBe(false);
+      expect(issuePaths(result)).toEqual(['RESEND_API_KEY']);
+    });
+  });
 });
