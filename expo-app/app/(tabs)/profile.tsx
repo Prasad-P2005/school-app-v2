@@ -142,6 +142,16 @@ export default function ProfileScreen() {
               onPress={() => router.push('/intro?replay=1')}
               divider={border}
             />
+            <ActionRow
+              icon="sparkles"
+              label="Replay the welcome"
+              // Object form because typed routes will not accept a query string
+              // appended to a group path.
+              onPress={() =>
+                router.push({ pathname: '/(onboarding)/welcome', params: { replay: '1' } })
+              }
+              divider={border}
+            />
           </Panel>
         </Appear>
 

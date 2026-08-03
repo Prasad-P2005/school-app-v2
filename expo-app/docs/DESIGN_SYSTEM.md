@@ -333,6 +333,7 @@ immersive branded surface: `navy` background, `onNavy` copy, identical in both s
 | Sky | `celebration-sky.svg` (fireworks, stars, confetti) pinned to the top, width of the frame |
 | Haze | `celebration-haze.png` at 10% opacity — the faint cloud arcs behind everything |
 | Cloud banks | `celebration-clouds-blue.svg` then `celebration-cloud-white.svg`, both anchored to the bottom edge |
+| Mascot | `MascotRobot` centred in the band between the sky and the copy — canvas `min(width, band × 496/368, 420)` |
 | Title | `FontSizes.display` (22) `Fonts.bold`, `onNavy`, centred |
 | Body | `FontSizes.body` (15) `Fonts.regular`, `onNavy`, centred, 230pt column |
 | CTA | Full-width `Button variant="light"` sitting `147/360 × width` above the bottom edge, so it always clears the width-scaled clouds |
@@ -347,6 +348,47 @@ Each cloud layer is drawn wider than the screen (`BLUE_OVERSCAN` 1.2×, `WHITE_O
 1.95×) and pans only within that overhang, so no edge is ever exposed. Motion is
 imperative (shared values + `withTiming`) per `AGENTS.md`, and "reduce motion" parks
 every layer mid-travel with no loops.
+
+**Mascot.** `components/celebration/mascot-robot.tsx`. Two files, measured off the
+source: `mascot-robot.webp` is an animated WebP — 66 frames at 40ms, 496×368, **2640ms**,
+header declaring an *infinite* loop count; `mascot-robot-idle.png` is that animation's
+**final frame** (verified pixel-wise, mean abs diff 4.8/1020). The component plays one
+pass timed at `PLAY_MS = 2640` from `onLoad` — not from mount, which would clip the tail
+while the asset was still decoding — then unmounts the animated layer as the still turns
+visible in the same commit. The still is mounted invisible from the start so it is
+already decoded at the hand-off; because it *is* the last frame, the stop reads as a
+freeze on the pose rather than a swap. Retiming either file means re-measuring `PLAY_MS`.
+
+**The bundled WebP is a trimmed cut of the supplied art, and that trim is the point.**
+The delivered file (`robot-transparent.webp`, 77 frames / 3680ms) opened on 11 frames
+(440ms) of the robot already standing in its *final* pose, then the frame that erases it
+held for 640ms, and only then the real animation — the robot flying in, landing in a puff
+of dust, and settling with the pencil. On screen that read as a bug: the robot sat there
+for a second, vanished, then arrived.
+
+The cut drops frames 0–10 and shortens the eraser frame (11) from 640ms to 40ms, so
+playback opens on a clear canvas and goes straight into the flight in. It is **container
+surgery, not a re-encode** — the original `ANMF` bitstreams are copied byte-for-byte into
+a rebuilt RIFF, so there is no generational quality loss (a PIL re-encode was tried first
+and drifted badly: frame diffs of ~570/1020 against the source, and a mangled disposal
+chain). The file got *smaller*, 464KB → 389KB, and the last frame still matches the idle
+PNG at 4.8/1020.
+
+Read the frame table off any replacement art before shipping it — `ANMF` durations, rects
+and flags, not just the total — and re-cut the same way. A static or blank head is
+invisible in a file listing and reads as a bug in the app.
+
+The robot fills only the middle ~45% of its canvas; the transparent margin is the room
+the animation swings through, so the canvas is laid out whole and never cropped to the
+silhouette. Its band opts out of the screen gutter (`marginHorizontal: -Spacing.xxl`) and
+is measured with `onLayout`, because on a short screen the band — not the width — is what
+bounds the canvas. Decorative like the rest of the artwork: `pointerEvents="none"`, no
+accessibility label. "Reduce motion" renders the still alone.
+
+**The screen is also a destination.** Profile → Manage → *Replay the welcome* pushes it
+with `?replay=1`, which swaps the CTA to `Done` and pops back instead of
+`router.replace('/(tabs)')` — the same replay contract as the intro (§6.13). The
+onboarding gate is unaffected: it only redirects users whose onboarding is *incomplete*.
 
 **SVG pipeline.** `.svg` files import as React components via
 `react-native-svg-transformer` (see `metro.config.js` and `types/svg.d.ts`). The clouds
@@ -419,7 +461,7 @@ elevation is reserved for dialogs.
 | Screen | Band | Body |
 |---|---|---|
 | Analytics | `compact` band: `subtitle` (18) title, `caption` subtitle, four 30×34 `HexBadge` summary counts on a translucent white fill | `dense` panels — `small` `bold` title, `caption` `muted` subtitle, `md` padding — one per chart |
-| Profile | Title, avatar 64 with name and email, standard as a translucent pill that opens the picker | An Account panel of label/value rows and a Manage panel of tappable rows (36pt `surface` glyph tile, label, chevron), then a full-width danger Sign out |
+| Profile | Title, avatar 64 with name and email, standard as a translucent pill that opens the picker | An Account panel of label/value rows and a Manage panel of tappable rows (36pt `surface` glyph tile, label, chevron) — edit student, edit parent, analytics, replay the intro, replay the welcome — then a full-width danger Sign out |
 
 Chart colour comes from `components/ui/charts/palette.ts`, now a five-step plum ramp
 (`BRAND_RAMP`, light → dark) ending on `Brand`, with `rampForPercent` / `rampForShare`
