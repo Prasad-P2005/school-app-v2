@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import type { SubjectCoverage } from '@/lib/types';
 import { BRAND_RAMP, LINE_COLOR } from './palette';
 
@@ -31,14 +31,14 @@ export function CoverageMeters({ coverage }: CoverageMetersProps) {
         return (
           <View key={subject.subjectId} style={styles.row}>
             <View style={styles.header}>
-              <ThemedText type="defaultSemiBold" numberOfLines={1} style={styles.name}>
+              <ThemedText type="small" numberOfLines={1} style={styles.name}>
                 {subject.subjectName}
               </ThemedText>
               <ThemedText type="small" style={styles.percent}>
                 {percent}%
               </ThemedText>
             </View>
-            <ProgressBar progress={percent / 100} color={LINE_COLOR} trackColor={BRAND_RAMP[0]} height={10} />
+            <ProgressBar progress={percent / 100} color={LINE_COLOR} trackColor={BRAND_RAMP[0]} height={8} />
             <ThemedText type="caption" style={styles.caption}>
               {subject.viewedTopics} / {subject.totalTopics} topics
             </ThemedText>
@@ -64,6 +64,7 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
+    fontFamily: Fonts.semibold,
   },
   percent: {
     opacity: 0.7,

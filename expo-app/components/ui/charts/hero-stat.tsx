@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 
 interface HeroStatProps {
   /** The big figure, already formatted (e.g. "82%", "12 days"). */
@@ -28,14 +28,17 @@ export function HeroStat({ value, caption }: HeroStatProps) {
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
+  // `display` (22) rather than the 48pt literal this started as: the figure
+  // still leads the card, but it reads as a heading on it, not a billboard.
   value: {
-    fontSize: 48,
-    lineHeight: 52,
+    fontSize: FontSizes.display,
+    lineHeight: 28,
     fontFamily: Fonts.bold,
   },
   caption: {
+    fontSize: FontSizes.caption,
     opacity: 0.6,
     marginTop: 2,
   },

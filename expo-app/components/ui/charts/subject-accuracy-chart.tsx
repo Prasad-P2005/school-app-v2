@@ -11,7 +11,7 @@ interface SubjectAccuracyChartProps {
   data: SubjectAccuracy[];
 }
 
-const BAR_HEIGHT = 14;
+const BAR_HEIGHT = 12;
 
 /**
  * Per-subject accuracy: a horizontal bar per subject (names are long, so
@@ -37,7 +37,7 @@ export function SubjectAccuracyChart({ data }: SubjectAccuracyChartProps) {
         const color = rampForPercent(percent);
         return (
           <View key={subject.subjectId} style={styles.row}>
-            <ThemedText numberOfLines={1} ellipsizeMode="tail" style={styles.label}>
+            <ThemedText type="small" numberOfLines={1} ellipsizeMode="tail" style={styles.label}>
               {subject.subjectName}
             </ThemedText>
             <View style={[styles.track, { backgroundColor: track }]}>

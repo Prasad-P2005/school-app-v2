@@ -12,6 +12,11 @@ const BACKDROP = { w: 360, h: 199 };
 interface BrandHeaderProps {
   title: string;
   subtitle?: string;
+  /**
+   * Smaller title and tighter band, for screens whose content starts straight
+   * away underneath (analytics) rather than a profile block.
+   */
+  compact?: boolean;
   /** Extra content under the title — an avatar block, chips, a search field. */
   children?: ReactNode;
 }
@@ -21,14 +26,19 @@ interface BrandHeaderProps {
  * backdrop so the tabs read as one shell; `slice` keeps the blob shapes intact
  * when a tall status bar stretches the band.
  */
-export function BrandHeader({ title, subtitle, children }: BrandHeaderProps) {
+export function BrandHeader({ title, subtitle, compact = false, children }: BrandHeaderProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tint = useThemeColor({}, 'tint');
   const onTint = useThemeColor({}, 'onTint');
 
   return (
-    <View style={[styles.band, { backgroundColor: tint, paddingTop: insets.top + Spacing.lg }]}>
+    <View
+      style={[
+        styles.band,
+        compact ? styles.bandCompact : null,
+        { backgroundColor: tint, paddingTop: insets.top + (compact ? Spacing.md : Spacing.lg) },
+      ]}>
       <HeaderBackdrop
         width={width}
         height={Math.max((width * BACKDROP.h) / BACKDROP.w, 1)}
@@ -36,9 +46,13 @@ export function BrandHeader({ title, subtitle, children }: BrandHeaderProps) {
         style={styles.backdrop}
       />
 
-      <Text style={[styles.title, { color: onTint }]}>{title}</Text>
+      <Text style={[styles.title, compact ? styles.titleCompact : null, { color: onTint }]}>
+        {title}
+      </Text>
       {subtitle ? (
-        <Text style={[styles.subtitle, { color: onTint }]} numberOfLines={2}>
+        <Text
+          style={[styles.subtitle, compact ? styles.subtitleCompact : null, { color: onTint }]}
+          numberOfLines={2}>
           {subtitle}
         </Text>
       ) : null}
@@ -54,6 +68,9 @@ const styles = StyleSheet.create({
     // The backdrop is drawn to the band's edges; clip whatever it overshoots.
     overflow: 'hidden',
   },
+  bandCompact: {
+    paddingBottom: Spacing.lg,
+  },
   backdrop: {
     position: 'absolute',
     left: 0,
@@ -65,11 +82,20 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     fontFamily: Fonts.bold,
   },
+  titleCompact: {
+    fontSize: FontSizes.subtitle,
+    lineHeight: 26,
+  },
   subtitle: {
     fontSize: FontSizes.small,
     lineHeight: 20,
     fontFamily: Fonts.italic,
     opacity: 0.9,
     marginTop: Spacing.xs,
+  },
+  subtitleCompact: {
+    fontSize: FontSizes.caption,
+    lineHeight: 18,
+    marginTop: 2,
   },
 });

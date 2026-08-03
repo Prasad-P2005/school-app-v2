@@ -14,7 +14,7 @@ interface ScoreTrendChartProps {
   scores: ScorePoint[];
 }
 
-const CHART_HEIGHT = 160;
+const CHART_HEIGHT = 132;
 const PAD_X = 10;
 /** Extra top padding leaves room for the direct label above the last point. */
 const PAD_TOP = 26;

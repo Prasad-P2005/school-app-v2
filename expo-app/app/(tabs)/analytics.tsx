@@ -73,11 +73,11 @@ export default function AnalyticsScreen() {
           colors={[tint]}
         />
       }>
-      <BrandHeader title="Analytics" subtitle="How your learning is going">
+      <BrandHeader title="Analytics" subtitle="How your learning is going" compact>
         <View style={styles.summary}>
           {summary.map((item) => (
             <View key={item.key} style={styles.summaryItem}>
-              <HexBadge label={String(item.value).padStart(2, '0')} color="#ffffff33" width={38} height={42} />
+              <HexBadge label={String(item.value).padStart(2, '0')} color="#ffffff33" width={30} height={34} />
               <Text style={[styles.summaryLabel, { color: onTint }]} numberOfLines={1}>
                 {item.label}
               </Text>
@@ -88,25 +88,25 @@ export default function AnalyticsScreen() {
 
       <View style={styles.body}>
         <Appear delay={40}>
-          <Panel title="Test scores" subtitle="Every test you have submitted, oldest first">
+          <Panel dense title="Test scores" subtitle="Every test you submitted">
             <ScoreTrendChart scores={scores} />
           </Panel>
         </Appear>
 
         <Appear delay={100}>
-          <Panel title="Subject accuracy" subtitle="Correct answers as a share of what you attempted">
+          <Panel dense title="Subject accuracy" subtitle="Correct answers of those attempted">
             <SubjectAccuracyChart data={subjectAccuracy} />
           </Panel>
         </Appear>
 
         <Appear delay={160}>
-          <Panel title="Study streak" subtitle="Days you opened at least one topic">
+          <Panel dense title="Study streak" subtitle="Days you opened a topic">
             <StreakHeatmap activity={activity} streak={streak} />
           </Panel>
         </Appear>
 
         <Appear delay={220}>
-          <Panel title="Syllabus coverage" subtitle="How much of each subject you have opened">
+          <Panel dense title="Syllabus coverage" subtitle="How much of each subject you opened">
             <CoverageMeters coverage={coverage} />
           </Panel>
         </Appear>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: BOTTOM_SPACE },
   summary: {
     flexDirection: 'row',
-    marginTop: Spacing.xl,
+    marginTop: Spacing.lg,
   },
   summaryItem: {
     flex: 1,
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
-    gap: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.md,
   },
 });

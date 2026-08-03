@@ -418,7 +418,7 @@ elevation is reserved for dialogs.
 
 | Screen | Band | Body |
 |---|---|---|
-| Analytics | Title, italic subtitle, four `HexBadge` summary counts on a translucent white fill | One panel per chart, each with a `body` `bold` title and a `caption` `muted` subtitle |
+| Analytics | `compact` band: `subtitle` (18) title, `caption` subtitle, four 30×34 `HexBadge` summary counts on a translucent white fill | `dense` panels — `small` `bold` title, `caption` `muted` subtitle, `md` padding — one per chart |
 | Profile | Title, avatar 64 with name and email, standard as a translucent pill that opens the picker | An Account panel of label/value rows and a Manage panel of tappable rows (36pt `surface` glyph tile, label, chevron), then a full-width danger Sign out |
 
 Chart colour comes from `components/ui/charts/palette.ts`, now a five-step plum ramp
@@ -427,6 +427,11 @@ mapping values onto it. Darker always means more. The old cobalt ramp is gone.
 
 **A number in a hexagon means the same thing everywhere** — credits on home, summary
 counts on analytics. Don't reuse the shape for anything else.
+
+**Charts sit inside a card, so they follow the card's scale, not their own.** The lead
+figure is `display` (22) — it used to be a 48pt literal that dwarfed the chart under it —
+labels are `small`, captions `caption`, bars 12pt, the trend chart 132pt tall and heatmap
+cells 12pt. A chart that needs to shout is a sign the panel is carrying too much.
 
 **Subject artwork, local-language names and palettes are not in the API** — `Subject`
 carries only an id, a name and an order. `lib/subject-visuals.ts` maps them by lowercased

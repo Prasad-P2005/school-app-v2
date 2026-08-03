@@ -16,6 +16,11 @@ interface PanelProps {
    * against the border reads as a mistake.
    */
   flush?: boolean;
+  /**
+   * Tighter padding and a smaller heading, for screens that stack several
+   * panels (the analytics charts) where the default reads oversized.
+   */
+  dense?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -26,7 +31,7 @@ interface PanelProps {
  * This design is flat — elevation is reserved for genuinely floating things
  * (dialogs), so panels get a border rather than a drop shadow.
  */
-export function Panel({ children, title, subtitle, flush = false, style }: PanelProps) {
+export function Panel({ children, title, subtitle, flush = false, dense = false, style }: PanelProps) {
   const card = useThemeColor({}, 'card');
   const border = useThemeColor({}, 'border');
   const text = useThemeColor({}, 'text');
@@ -36,13 +41,19 @@ export function Panel({ children, title, subtitle, flush = false, style }: Panel
     <View
       style={[
         styles.panel,
+        dense ? styles.panelDense : null,
         { backgroundColor: card, borderColor: border },
         flush ? styles.flush : null,
         style,
       ]}>
       {title ? (
-        <View style={[styles.heading, flush ? styles.headingInset : null]}>
-          <Text style={[styles.title, { color: text }]}>{title}</Text>
+        <View
+          style={[
+            styles.heading,
+            dense ? styles.headingDense : null,
+            flush ? styles.headingInset : null,
+          ]}>
+          <Text style={[styles.title, dense ? styles.titleDense : null, { color: text }]}>{title}</Text>
           {subtitle ? <Text style={[styles.subtitle, { color: muted }]}>{subtitle}</Text> : null}
         </View>
       ) : null}
@@ -59,11 +70,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     padding: Spacing.lg,
   },
+  panelDense: {
+    padding: Spacing.md,
+  },
   flush: {
     paddingHorizontal: 0,
   },
   heading: {
     marginBottom: Spacing.lg,
+  },
+  headingDense: {
+    marginBottom: Spacing.md,
   },
   headingInset: {
     paddingHorizontal: Spacing.lg,
@@ -71,6 +88,9 @@ const styles = StyleSheet.create({
   title: {
     fontSize: FontSizes.body,
     fontFamily: Fonts.bold,
+  },
+  titleDense: {
+    fontSize: FontSizes.small,
   },
   subtitle: {
     fontSize: FontSizes.caption,

@@ -16,7 +16,7 @@ interface StreakHeatmapProps {
   streak: { current: number; longest: number };
 }
 
-const MAX_CELL = 14;
+const MAX_CELL = 12;
 const MIN_CELL = 6;
 const CELL_GAP = 3;
 
