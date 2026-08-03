@@ -2,7 +2,7 @@ import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNull, sql, su
 import { v7 as uuidv7 } from 'uuid';
 
 import { db } from '../db/index.js';
-import { chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
+import { activities, chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
 
 /**
  * Read-only data access for the student-facing content tree. Every query here
@@ -82,6 +82,14 @@ export const studentRepository = {
       .from(topicImages)
       .where(and(eq(topicImages.topicId, topicId), isNull(topicImages.deletedAt)))
       .orderBy(asc(topicImages.displayOrder));
+  },
+
+  listActivitiesByTopic(topicId: string) {
+    return db
+      .select({ id: activities.id, text: activities.text, order: activities.order })
+      .from(activities)
+      .where(and(eq(activities.topicId, topicId), isNull(activities.deletedAt)))
+      .orderBy(asc(activities.order));
   },
 
   async findTest(testId: string) {

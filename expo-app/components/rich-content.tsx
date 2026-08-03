@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { Fonts, FontSizes } from '@/constants/theme';
@@ -23,6 +23,13 @@ const MARKDOWN_IT_VERSION = '14.1.0';
 // there is no visible box while the first measurement arrives.
 const DEFAULT_HEIGHT = 80;
 
+/**
+ * Android alone needs native scrollers over the tables: its WebView subtree is
+ * deliberately touch-inert (see the render below), so the document's own scroll
+ * boxes never see a finger. iOS pans them natively.
+ */
+const NEEDS_TABLE_OVERLAY = Platform.OS === 'android';
+
 type Palette = {
   text: string;
   background: string;
@@ -31,6 +38,18 @@ type Palette = {
   muted: string;
   border: string;
   fontSize: number;
+};
+
+/** A table's scroll box, measured inside the document and reported over the bridge. */
+type TableBox = {
+  index: number;
+  /** Position within the document, in CSS px — which equals dp at initial-scale=1. */
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  /** Full width of the table; greater than `width` means it overflows. */
+  scrollWidth: number;
 };
 
 function buildHtml(content: string, p: Palette): string {
@@ -103,8 +122,18 @@ function buildHtml(content: string, p: Palette): string {
   }
   pre code { background: none; padding: 0; }
   img { max-width: 100%; height: auto; border-radius: 10px; }
-  table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 0 0 0.85em; }
-  th, td { border: 1px solid ${p.border}; padding: 0.4em 0.6em; text-align: left; }
+  /* Each table gets its own horizontally scrollable box (wrapped in JS after
+     render). The table itself sizes to its content with a 100% min-width, so a
+     narrow table still fills the text column while a wide one overflows the box
+     and scrolls, instead of squeezing every column into an unreadable sliver —
+     which is what a flat 100% width on the table used to do. */
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 0 0.85em; }
+  .table-scroll::-webkit-scrollbar { height: 4px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: ${p.border}; border-radius: 2px; }
+  table { border-collapse: collapse; width: auto; min-width: 100%; margin: 0; }
+  /* Cells stay on one line so a wide table actually overflows its box and can be
+     panned, rather than collapsing into a column of single letters. */
+  th, td { border: 1px solid ${p.border}; padding: 0.4em 0.6em; text-align: left; white-space: nowrap; }
   .katex { font-size: 1.05em; }
   /* Let long display equations scroll instead of forcing the page wider. */
   .katex-display { margin: 0.7em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
@@ -183,6 +212,38 @@ function buildHtml(content: string, p: Palette): string {
       var html = md.render(text);
       html = html.replace(/wZqMathZw(\d+)wZqEndZw/g, function (_, i) { return store[+i]; });
       el.innerHTML = html;
+
+      // Markdown-it emits bare <table> elements; give each one a scroll box so a
+      // wide table pans on its own instead of stretching the page.
+      var tables = el.querySelectorAll('table');
+      for (var i = 0; i < tables.length; i++) {
+        var table = tables[i];
+        var box = document.createElement('div');
+        box.className = 'table-scroll';
+        table.parentNode.insertBefore(box, table);
+        box.appendChild(table);
+      }
+    }
+
+    // Where each table's scroll box sits in the document. Android drives these
+    // boxes from a native overlay (the WebView subtree is touch-inert there), so
+    // it needs their geometry; see the component below.
+    function sendTables() {
+      var boxes = document.querySelectorAll('.table-scroll');
+      var out = [];
+      for (var i = 0; i < boxes.length; i++) {
+        var box = boxes[i];
+        var rect = box.getBoundingClientRect();
+        out.push({
+          index: i,
+          top: rect.top + (window.scrollY || 0),
+          left: rect.left + (window.scrollX || 0),
+          width: rect.width,
+          height: rect.height,
+          scrollWidth: box.scrollWidth
+        });
+      }
+      post({ type: 'tables', tables: out });
     }
 
     var lastHeight = 0;
@@ -195,6 +256,13 @@ function buildHtml(content: string, p: Palette): string {
         lastHeight = h;
         post({ type: 'height', height: h });
       }
+    }
+
+    // Table geometry shifts with every reflow the height changes on, so the two
+    // measurements always travel together.
+    function measure() {
+      sendHeight();
+      sendTables();
     }
 
     // Open tapped links in the system browser instead of navigating the WebView.
@@ -213,17 +281,17 @@ function buildHtml(content: string, p: Palette): string {
       document.getElementById('content').textContent = RAW;
     }
 
-    sendHeight();
-    if (window.requestAnimationFrame) requestAnimationFrame(sendHeight);
-    window.addEventListener('load', sendHeight);
+    measure();
+    if (window.requestAnimationFrame) requestAnimationFrame(measure);
+    window.addEventListener('load', measure);
     // Re-measure once web fonts / KaTeX fonts land, which changes text metrics.
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-      document.fonts.ready.then(sendHeight);
+      document.fonts.ready.then(measure);
     }
     if (window.ResizeObserver) {
-      new ResizeObserver(sendHeight).observe(document.getElementById('content'));
+      new ResizeObserver(measure).observe(document.getElementById('content'));
     }
-    setTimeout(sendHeight, 400);
+    setTimeout(measure, 400);
   })();
 </script>
 </body>
@@ -243,16 +311,23 @@ export function RichContent({ content, style }: { content: string; style?: Style
     [content, text, background, link, codeBg, muted, border]
   );
 
+  const webRef = useRef<WebView>(null);
   const [height, setHeight] = useState<number>();
+  const [tables, setTables] = useState<TableBox[]>([]);
 
-  // A new document must re-measure from scratch, so drop the stale height.
-  useEffect(() => setHeight(undefined), [html]);
+  // A new document must re-measure from scratch, so drop the stale geometry.
+  useEffect(() => {
+    setHeight(undefined);
+    setTables([]);
+  }, [html]);
 
   const onMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
       if (data.type === 'height' && typeof data.height === 'number') {
         setHeight(Math.ceil(data.height));
+      } else if (data.type === 'tables' && Array.isArray(data.tables)) {
+        setTables(data.tables as TableBox[]);
       } else if (data.type === 'link' && typeof data.href === 'string') {
         Linking.openURL(data.href).catch(() => {});
       }
@@ -260,6 +335,10 @@ export function RichContent({ content, style }: { content: string; style?: Style
       // Ignore malformed bridge messages.
     }
   };
+
+  // Only tables that actually overflow get an overlay; the 1px slack absorbs
+  // sub-pixel rounding so a table that just fits doesn't grab drags for nothing.
+  const scrollableTables = NEEDS_TABLE_OVERLAY ? tables.filter((t) => t.scrollWidth > t.width + 1) : [];
 
   if (!content?.trim()) return null;
 
@@ -271,8 +350,11 @@ export function RichContent({ content, style }: { content: string; style?: Style
     // Android hands those drags back to the ScrollView. Trade-off: in-content
     // link taps / horizontal equation panning are inert on Android (iOS keeps
     // them). The video link is a separate native button, so it's unaffected.
-    <View style={style} pointerEvents={Platform.OS === 'android' ? 'none' : 'auto'}>
+    // Wide tables get that panning back through the overlays below.
+    <View style={style}>
+      <View pointerEvents={Platform.OS === 'android' ? 'none' : 'auto'}>
       <WebView
+        ref={webRef}
         originWhitelist={['*']}
         source={{ html }}
         onMessage={onMessage}
@@ -294,6 +376,33 @@ export function RichContent({ content, style }: { content: string; style?: Style
           { height: height ?? DEFAULT_HEIGHT, backgroundColor: background, opacity: height ? 1 : 0 },
         ]}
       />
+      </View>
+
+      {/* One transparent native scroller per overflowing table, parked exactly
+          over it. It sits outside the touch-inert subtree, so it does receive
+          drags; horizontal ones scroll it and are mirrored into the document's
+          own scroll box, while vertical ones pass up to the page as before.
+          Android only — on iOS the WebView handles its own panning. */}
+      {scrollableTables.map((table) => (
+        <ScrollView
+          key={table.index}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            const x = Math.round(event.nativeEvent.contentOffset.x);
+            webRef.current?.injectJavaScript(
+              `(function(){var b=document.querySelectorAll('.table-scroll')[${table.index}];` +
+                `if(b){b.scrollLeft=${x};}})();true;`,
+            );
+          }}
+          style={[
+            styles.tableOverlay,
+            { top: table.top, left: table.left, width: table.width, height: table.height },
+          ]}>
+          <View style={{ width: table.scrollWidth, height: table.height }} />
+        </ScrollView>
+      ))}
     </View>
   );
 }
@@ -303,5 +412,9 @@ const styles = StyleSheet.create({
     width: '100%',
     // Fonts are provided by the HTML; this only affects the RN loading fallback.
     fontFamily: Fonts.regular,
+  },
+  tableOverlay: {
+    position: 'absolute',
+    backgroundColor: 'transparent',
   },
 });

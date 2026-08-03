@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Appear } from '@/components/ui/appear';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -40,6 +40,7 @@ export default function SubjectScreen() {
   const success = useThemeColor({}, 'success');
   const searchField = useThemeColor({}, 'searchField');
   const tint = useThemeColor({}, 'tint');
+  const { width: windowWidth } = useWindowDimensions();
 
   const fetcher = useCallback(
     async (signal: AbortSignal): Promise<SubjectData> => {
@@ -70,6 +71,16 @@ export default function SubjectScreen() {
   const percent = data?.percent;
   const hero = subject ? subjectVisual(subject).hero : null;
 
+  // Sized from the window rather than `width: '100%'` + `aspectRatio`: nested
+  // inside the padded body of the screen's scroll view, the percentage never
+  // resolved, so the Image fell back to its intrinsic size (963x564 read as dp)
+  // and rendered as a tall band running off the right edge. Explicit numbers
+  // can't fall back. The ratio comes from the asset so new artwork just works.
+  const resolvedHero = hero ? Image.resolveAssetSource(hero) : null;
+  const heroRatio = resolvedHero?.height ? resolvedHero.width / resolvedHero.height : 16 / 9;
+  const heroWidth = Math.max(0, windowWidth - Spacing.lg * 2);
+  const heroHeight = Math.round(heroWidth / heroRatio);
+
   return (
     <Screen bleed refreshing={refreshing} onRefresh={() => {
             // A pull-to-refresh must bypass the cached profile.
@@ -84,7 +95,12 @@ export default function SubjectScreen() {
 
       <View style={styles.body}>
         {hero ? (
-          <Image source={hero} style={styles.hero} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <Image
+            source={hero}
+            style={[styles.hero, { width: heroWidth, height: heroHeight }]}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
         ) : null}
 
         <View style={styles.metaRow}>
@@ -142,8 +158,6 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
   },
   hero: {
-    width: '100%',
-    aspectRatio: 963 / 564,
     borderRadius: Radius.lg,
     overflow: 'hidden',
   },

@@ -6,6 +6,7 @@ export * from './subjects.js';
 export * from './chapters.js';
 export * from './topics.js';
 export * from './topic-images.js';
+export * from './activities.js';
 export * from './topic-views.js';
 export * from './tests.js';
 export * from './questions.js';

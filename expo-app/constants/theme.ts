@@ -103,6 +103,17 @@ export const Colors = {
     /** Teal banner behind the "magical adventure" hero, top and bottom. */
     banner: '#b1d4d1',
     bannerAlt: '#c8e6e3',
+
+    // — Topic activities —
+    // Matched by eye from the supplied activity mockup rather than sampled: the
+    // reference was pasted into chat, not saved, so these are the one set of
+    // colours here without a pixel measurement behind them. Re-sample if the
+    // mockup file turns up.
+    /** Pink of the "Let's do the actions!" heading and each row's action line. */
+    activityAccent: '#e8437e',
+    /** Pale blue-lavender wash behind the "What we will learn" card. */
+    learnWash: '#eef1ff',
+    learnEdge: '#dde3fb',
     ...intro,
   },
   dark: {
@@ -143,6 +154,11 @@ export const Colors = {
     creamEdge: '#3a3c2b',
     banner: '#1b2b2a',
     bannerAlt: '#233735',
+
+    // — Topic activities — lifted for contrast on the dark surfaces.
+    activityAccent: '#ff8fb8',
+    learnWash: '#1e1e2f',
+    learnEdge: '#33334a',
     ...intro,
   },
 };

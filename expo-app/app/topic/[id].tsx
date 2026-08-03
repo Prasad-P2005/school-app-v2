@@ -1,24 +1,26 @@
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RichContent } from '@/components/rich-content';
 import { ErrorView } from '@/components/ui/error-view';
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
-import { PlayButton } from '@/components/ui/play-button';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { UnitStar } from '@/components/ui/unit-card';
 import { accentFor, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { loadDoneActivities, saveDoneActivities } from '@/lib/activity-progress';
 import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/config';
 import { formatDuration } from '@/lib/format';
-import type { TopicDetail } from '@/lib/types';
+import { resolveTopicVideo, type TopicVideo } from '@/lib/local-videos';
+import type { TopicActivity, TopicDetail } from '@/lib/types';
 
 interface TopicData {
   topic: TopicDetail;
@@ -77,9 +79,21 @@ export default function TopicDetailScreen() {
   // Each topic takes its chapter's colour, so a unit reads as one colour across
   // every topic inside it.
   const accent = accentFor(topic.chapterId);
-  const hasVideo = Boolean(topic.videoUrl);
-  const showVideo = hasVideo && tab === 'video';
-  const poster = topic.images[0] ? resolveUrl(topic.images[0].imageUrl) : null;
+
+  const video = resolveTopicVideo(topic.videoUrl);
+  const activities = topic.activities ?? [];
+
+  // Activities close the lesson rather than being somewhere else to go, so they
+  // sit under the explanation instead of behind their own pill. That leaves the
+  // video as the only alternative view, and a topic without one gets no switch
+  // at all — a chooser with a single choice is noise.
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: 'explanation', label: 'Explanation' },
+    ...(video ? [{ key: 'video' as const, label: 'Watch video' }] : []),
+  ];
+  // Guards against a stale selection: tapping through to a topic with no video
+  // while 'video' is still selected must not render an empty page.
+  const active: TabKey = tabs.some((t) => t.key === tab) ? tab : 'explanation';
 
   return (
     <View style={[styles.root, { backgroundColor: background }]}>
@@ -104,45 +118,27 @@ export default function TopicDetailScreen() {
           {unit ? <UnitStar number={unit} /> : <View style={styles.starSpacer} />}
         </View>
 
-        {hasVideo ? (
+        {tabs.length > 1 ? (
           <View style={styles.tabs}>
-            <TabPill
-              label="Explanation"
-              active={tab === 'explanation'}
-              activeBg={tint}
-              activeFg={onTint}
-              idleBg={searchField}
-              idleFg={text}
-              onPress={() => setTab('explanation')}
-            />
-            <TabPill
-              label="Watch video"
-              active={tab === 'video'}
-              activeBg={tint}
-              activeFg={onTint}
-              idleBg={searchField}
-              idleFg={text}
-              onPress={() => setTab('video')}
-            />
+            {tabs.map((item) => (
+              <TabPill
+                key={item.key}
+                label={item.label}
+                active={active === item.key}
+                activeBg={tint}
+                activeFg={onTint}
+                idleBg={searchField}
+                idleFg={text}
+                onPress={() => setTab(item.key)}
+              />
+            ))}
           </View>
         ) : null}
 
         <View style={styles.body}>
-          {showVideo ? (
+          {active === 'video' && video ? (
             <>
-              <PressableScale
-                onPress={() => Linking.openURL(topic.videoUrl!)}
-                scaleTo={0.98}
-                accessibilityRole="button"
-                accessibilityLabel={`Play the video for ${topic.title}`}
-                style={[styles.player, { backgroundColor: surface }]}>
-                {poster ? (
-                  <ExpoImage source={{ uri: poster }} style={styles.poster} contentFit="cover" transition={200} />
-                ) : null}
-                <View style={styles.playOverlay} pointerEvents="none">
-                  <PlayButton size={56} ring={accent.solid} />
-                </View>
-              </PressableScale>
+              <TopicVideoPlayer video={video} background={surface} />
 
               <Text style={[styles.videoTitle, { color: warning }]}>{topic.title}</Text>
               <Text style={[styles.videoBody, { color: text }]}>
@@ -178,6 +174,10 @@ export default function TopicDetailScreen() {
                   ))}
                 </View>
               ) : null}
+
+              {activities.length > 0 ? (
+                <ActivityChecklist topicId={topic.id} activities={activities} accent={accent.solid} />
+              ) : null}
             </>
           )}
         </View>
@@ -186,7 +186,180 @@ export default function TopicDetailScreen() {
   );
 }
 
-/** One pill in the Explanation / Watch video switch. */
+/**
+ * Plays the topic's clip inline with the platform's own controls.
+ *
+ * Its own component so `useVideoPlayer` runs only when there is something to
+ * play — the screen returns early while loading, so the hook can't live up
+ * there, and creating a player for every topic would be wasteful anyway.
+ */
+function TopicVideoPlayer({ video, background }: { video: TopicVideo; background: string }) {
+  const player = useVideoPlayer(video.source, (instance) => {
+    instance.loop = false;
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={[styles.player, { backgroundColor: background }]}
+      contentFit="contain"
+      nativeControls
+      allowsFullscreen
+      allowsPictureInPicture={false}
+    />
+  );
+}
+
+/**
+ * Which emoji fronts an activity, chosen from the verb it opens with — the
+ * textbook writes every step as an instruction ("Listen and sing.", "Circle the
+ * correct letter."), so the first word is a reliable signal. Emoji rather than
+ * the app's line icons because six-year-olds read the picture before the word,
+ * and the system emoji font carries the colour and character a stroke glyph
+ * can't. Falls back to a star, which reads as "have a go" rather than
+ * pretending to be specific.
+ */
+const ACTIVITY_GLYPHS: { match: RegExp; emoji: string; verb: string }[] = [
+  { match: /^listen/i, emoji: '👂', verb: 'Listen' },
+  { match: /^sing/i, emoji: '🎤', verb: 'Sing' },
+  { match: /^(say|tell|introduce|repeat)/i, emoji: '🗣️', verb: 'Say' },
+  { match: /^(look|circle|find)/i, emoji: '👀', verb: 'Look' },
+  { match: /^read/i, emoji: '📖', verb: 'Read' },
+  { match: /^draw/i, emoji: '🎨', verb: 'Draw' },
+  { match: /^(write|complete|fill|trace|break)/i, emoji: '✏️', verb: 'Write' },
+];
+
+/** Shown on a step the student has ticked off. */
+const DONE_EMOJI = '✅';
+
+function activityGlyph(activityText: string): { emoji: string; verb: string } {
+  const hit = ACTIVITY_GLYPHS.find((entry) => entry.match.test(activityText.trim()));
+  return hit ? { emoji: hit.emoji, verb: hit.verb } : { emoji: '⭐', verb: 'Do' };
+}
+
+/**
+ * The topic's activity list: a "what we will learn" summary card, then the steps
+ * as tappable cards.
+ *
+ * The summary line and the glyphs are derived from the activity text rather than
+ * stored, because an activity carries only its instruction. Per-step artwork and
+ * a written call-to-action — the illustrations in the mockup — would need those
+ * as real columns on `activities`.
+ *
+ * Ticks are stored on the device (see `lib/activity-progress.ts`) and written on
+ * every tap, so a child who closes the app mid-list loses nothing.
+ */
+function ActivityChecklist({
+  topicId,
+  activities,
+  accent,
+}: {
+  topicId: string;
+  activities: TopicActivity[];
+  accent: string;
+}) {
+  const text = useThemeColor({}, 'text');
+  const muted = useThemeColor({}, 'muted');
+  const tint = useThemeColor({}, 'tint');
+  const card = useThemeColor({}, 'card');
+  const mint = useThemeColor({}, 'mint');
+  const mintEdge = useThemeColor({}, 'mintEdge');
+  const pink = useThemeColor({}, 'activityAccent');
+  const learnWash = useThemeColor({}, 'learnWash');
+  const learnEdge = useThemeColor({}, 'learnEdge');
+
+  const [done, setDone] = useState<Set<string>>(() => loadDoneActivities(topicId));
+
+  // A different topic is a different list — re-read rather than carrying the
+  // previous topic's ticks across.
+  useEffect(() => setDone(loadDoneActivities(topicId)), [topicId]);
+
+  const toggle = (activityId: string) => {
+    setDone((previous) => {
+      const next = new Set(previous);
+      if (next.has(activityId)) next.delete(activityId);
+      else next.add(activityId);
+      saveDoneActivities(topicId, next);
+      return next;
+    });
+  };
+
+  const completed = activities.filter((activity) => done.has(activity.id)).length;
+
+  // Distinct opening verbs, in the order they appear — the summary promises only
+  // what the steps below actually ask for.
+  const verbs = [...new Map(activities.map((a) => [activityGlyph(a.text).verb, activityGlyph(a.text)])).values()].slice(
+    0,
+    3,
+  );
+  const verbSentence = verbs.map((v) => v.verb.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+  return (
+    <View style={styles.checklist}>
+      <View style={[styles.learnCard, { backgroundColor: learnWash, borderColor: learnEdge }]}>
+        <Text style={[styles.learnTitle, { color: tint }]}>What We Will Learn?</Text>
+        <Text style={[styles.learnBody, { color: muted }]}>
+          We will {verbSentence} together.
+        </Text>
+
+        <View style={styles.verbRow}>
+          {verbs.map((verb) => (
+            <View key={verb.verb} style={styles.verb}>
+              <View style={[styles.verbIcon, { backgroundColor: card }]}>
+                <Text style={styles.verbEmoji}>{verb.emoji}</Text>
+              </View>
+              <Text style={[styles.verbLabel, { color: text }]}>{verb.verb}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.actionsHeader}>
+        <Text style={[styles.actionsTitle, { color: pink }]}>Let&apos;s do the actions!</Text>
+        <Text style={[styles.checklistCount, { color: muted }]}>
+          {completed} of {activities.length} done
+        </Text>
+      </View>
+
+      <View style={[styles.actionsPanel, { backgroundColor: mint, borderColor: mintEdge }]}>
+        {activities.map((activity) => {
+          const checked = done.has(activity.id);
+          const glyph = activityGlyph(activity.text);
+          return (
+            <PressableScale
+              key={activity.id}
+              onPress={() => toggle(activity.id)}
+              scaleTo={0.99}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              accessibilityLabel={activity.text}
+              style={[styles.activityRow, { backgroundColor: card, borderColor: checked ? accent : mintEdge }]}>
+              <View style={[styles.activityIcon, { backgroundColor: learnWash }]}>
+                <Text style={styles.activityEmoji}>{checked ? DONE_EMOJI : glyph.emoji}</Text>
+              </View>
+
+              <View style={styles.activityTextWrap}>
+                <Text
+                  style={[
+                    styles.activityText,
+                    { color: checked ? muted : text },
+                    checked ? styles.activityTextDone : null,
+                  ]}>
+                  {activity.text}
+                </Text>
+                <Text style={[styles.activityAction, { color: checked ? accent : pink }]}>
+                  {checked ? 'Done!' : `Let's ${glyph.verb.toLowerCase()} together.`}
+                </Text>
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** One pill in the Explanation / Watch video / Activities switch. */
 function TabPill({
   label,
   active,
@@ -279,6 +452,118 @@ const styles = StyleSheet.create({
   },
   poster: {
     ...StyleSheet.absoluteFillObject,
+  },
+  checklist: {
+    gap: Spacing.md,
+    marginTop: Spacing.lg,
+  },
+  learnCard: {
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    gap: Spacing.sm,
+    // Android clips borderRadius only with an explicit overflow.
+    overflow: 'hidden',
+  },
+  learnTitle: {
+    fontSize: FontSizes.body,
+    fontFamily: Fonts.bold,
+  },
+  learnBody: {
+    fontSize: FontSizes.small,
+    lineHeight: 20,
+    fontFamily: Fonts.regular,
+  },
+  verbRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.lg,
+    marginTop: Spacing.xs,
+  },
+  verb: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  verbIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  // Emoji deliberately carry no fontFamily: Poppins has no emoji coverage, so
+  // naming it would push the glyph through a fallback and lose the colour form.
+  verbEmoji: {
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  verbLabel: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
+  },
+  actionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  actionsTitle: {
+    fontSize: FontSizes.body,
+    fontFamily: Fonts.bold,
+  },
+  checklistCount: {
+    fontSize: FontSizes.caption,
+    fontFamily: Fonts.semibold,
+  },
+  actionsPanel: {
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    gap: Spacing.sm,
+    overflow: 'hidden',
+  },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  activityIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  activityEmoji: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  activityTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  activityText: {
+    fontSize: FontSizes.small,
+    lineHeight: 20,
+    fontFamily: Fonts.regular,
+  },
+  activityAction: {
+    fontSize: FontSizes.caption,
+    lineHeight: 18,
+    fontFamily: Fonts.semibold,
+  },
+  activityTextDone: {
+    textDecorationLine: 'line-through',
   },
   playOverlay: {
     alignItems: 'center',

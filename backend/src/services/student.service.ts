@@ -67,9 +67,12 @@ export class StudentService {
     const topic = await studentRepository.findTopic(topicId);
     if (!topic) throw new NotFoundError('Topic not found');
 
-    const images = await studentRepository.listImagesByTopic(topicId);
+    const [images, topicActivities] = await Promise.all([
+      studentRepository.listImagesByTopic(topicId),
+      studentRepository.listActivitiesByTopic(topicId),
+    ]);
 
-    return { ...topic, images };
+    return { ...topic, images, activities: topicActivities };
   }
 
   async getTestDetail(testId: string) {

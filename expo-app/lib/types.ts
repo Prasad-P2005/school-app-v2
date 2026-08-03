@@ -54,6 +54,13 @@ export interface TopicImage {
   displayOrder: number;
 }
 
+/** One step of a topic's numbered activity list, shown as a checklist item. */
+export interface TopicActivity {
+  id: string;
+  text: string;
+  order: number;
+}
+
 export interface TopicDetail {
   id: string;
   chapterId: string;
@@ -63,6 +70,7 @@ export interface TopicDetail {
   estimatedDuration: number;
   order: number;
   images: TopicImage[];
+  activities: TopicActivity[];
 }
 
 export interface TestOption {

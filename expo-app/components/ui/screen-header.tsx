@@ -73,22 +73,30 @@ export function ScreenHeader({
       ) : null}
 
       <View style={[styles.body, { paddingTop: image ? Spacing.sm : insets.top + Spacing.sm }]}>
-        <View style={styles.titleRow}>
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              style={styles.back}>
-              <Icon name="arrow-left" size={22} color={text} strokeWidth={2.2} />
-            </Pressable>
-          ) : null}
-          <Text style={[styles.title, { color: titleColor ?? tint }]} numberOfLines={2}>
-            {title}
-          </Text>
-          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-        </View>
+        {/* The controls get their own row. They used to be absolutely positioned
+            over the centred title, which a long title (a full unit name) ran
+            straight underneath — unreadable at both ends. */}
+        {onBack || trailing ? (
+          <View style={styles.navRow}>
+            {onBack ? (
+              <Pressable
+                onPress={onBack}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={styles.back}>
+                <Icon name="arrow-left" size={22} color={text} strokeWidth={2.2} />
+              </Pressable>
+            ) : (
+              <View style={styles.back} />
+            )}
+            {trailing}
+          </View>
+        ) : null}
+
+        <Text style={[styles.title, { color: titleColor ?? tint }]} numberOfLines={3}>
+          {title}
+        </Text>
 
         {subtitle ? <Text style={[styles.subtitle, { color: text }]}>{subtitle}</Text> : null}
         {error ? <Text style={[styles.error, { color: danger }]}>{error}</Text> : null}
@@ -109,23 +117,18 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: Spacing.screen,
   },
-  titleRow: {
-    justifyContent: 'center',
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     minHeight: 32,
+    marginBottom: Spacing.sm,
   },
   back: {
-    position: 'absolute',
-    left: 0,
     height: 32,
     width: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 1,
-  },
-  trailing: {
-    position: 'absolute',
-    right: 0,
-    zIndex: 1,
   },
   title: {
     fontSize: FontSizes.display,
