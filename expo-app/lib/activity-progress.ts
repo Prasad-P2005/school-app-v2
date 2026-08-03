@@ -13,7 +13,7 @@ import * as SecureStore from 'expo-secure-store';
  * blob for everything: SecureStore warns past 2 KB per value on Android, and a
  * single key would grow without bound as the student works through the book.
  */
-const PREFIX = 'studentapp.activities.';
+const PREFIX = 'edzy.activities.';
 const webStorage = typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
 
 const keyFor = (topicId: string): string => `${PREFIX}${topicId}`;

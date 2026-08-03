@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { API_BASE_URL } from './config';
 
-const BEARER_KEY = 'studentapp.bearer_token';
+const BEARER_KEY = 'edzy.bearer_token';
 
 const webStorage = typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
 
@@ -54,8 +54,8 @@ export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
   plugins: [
     expoClient({
-      scheme: 'studentapp',
-      storagePrefix: 'studentapp',
+      scheme: 'edzy',
+      storagePrefix: 'edzy',
       storage: authStorage,
     }),
     emailOTPClient(),

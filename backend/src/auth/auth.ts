@@ -65,7 +65,7 @@ const trustedOrigins = Array.from(
       ...(isProduction
         ? []
         : [
-          'studentapp://',
+          'edzy://',
           'exp://',
           'http://localhost:8081',
           'http://127.0.0.1:8081',

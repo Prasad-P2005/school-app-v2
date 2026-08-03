@@ -1,7 +1,7 @@
 {
-  "name": "student-app-backend",
+  "name": "edzy-backend",
   "version": "1.0.0",
-  "description": "Express backend for the student-app school application",
+  "description": "Express backend for the Edzy school learning app",
   "type": "module",
   "main": "src/server.ts",
   "scripts": {

@@ -1,20 +1,21 @@
 {
   "expo": {
-    "name": "student-app",
-    "slug": "student-app",
+    "name": "Edzy",
+    "slug": "edzy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "studentapp",
+    "scheme": "edzy",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.solithix.edzy"
     },
     "android": {
-      "package": "com.solithix.studentapp",
+      "package": "com.solithix.edzy",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#491b6d",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"

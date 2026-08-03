@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import type { OnboardingStep, ParentDetailsInput, StudentDetailsInput, StudentProfile } from './types';
 
-const DRAFT_KEY = 'studentapp.onboarding_draft';
+const DRAFT_KEY = 'edzy.onboarding_draft';
 const webStorage = typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
 
 export interface OnboardingDraft {
