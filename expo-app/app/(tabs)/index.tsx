@@ -1,26 +1,23 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ContinueLearningCard, LearningBanner } from '@/components/home/continue-learning-card';
+import { HomeHeader } from '@/components/home/home-header';
+import { SubjectCreditsCard, type SubjectCredit } from '@/components/home/subject-credits-card';
 import { ThemedText } from '@/components/themed-text';
 import { Appear } from '@/components/ui/appear';
-import { Avatar } from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
-import { CourseCard } from '@/components/ui/course-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
-import { HeroCard } from '@/components/ui/hero-card';
-import { Icon, type IconName } from '@/components/ui/icon';
-import { ProgressBar } from '@/components/ui/progress-bar';
-import { SearchBar } from '@/components/ui/search-bar';
-import { SectionHeader } from '@/components/ui/section-header';
+import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
-import { accentFor, fontFor, Radius, Spacing } from '@/constants/theme';
+import { SubjectCard, SUBJECT_CARD_HEIGHT } from '@/components/ui/subject-card';
+import { Fonts, FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { api } from '@/lib/api';
-import type { OngoingTopic, Subject } from '@/lib/types';
+import { api, invalidateProfile } from '@/lib/api';
+import type { Analytics, OngoingTopic, Subject } from '@/lib/types';
 
 interface LearnData {
   name: string | null;
@@ -28,133 +25,27 @@ interface LearnData {
   standardName: string | null;
   subjects: Subject[];
   ongoingTopic: OngoingTopic | null;
-}
-
-const SUBJECT_ICONS: IconName[] = ['book', 'flask', 'pencil', 'bulb', 'calendar', 'list'];
-const TAB_BAR_SPACE = 96;
-
-function iconForSubject(name: string): IconName {
-  let sum = 0;
-  for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
-  return SUBJECT_ICONS[sum % SUBJECT_ICONS.length];
+  analytics: Analytics | null;
 }
 
 /**
- * Greeting lines per time of day — a plain one first, then lighter ones so the
- * header has some personality without becoming noisy.
+ * Breathing room under the last card. The tab bar is part of the layout now
+ * (it no longer floats over the content), so this is spacing, not clearance.
  */
-const GREETINGS = {
-  morning: [
-    'Good morning',
-    'Rise and shine',
-    'Morning! Fresh brain, fresh start',
-    'Early bird mode',
-    'A new day, a new chapter',
-  ],
-  afternoon: [
-    'Good afternoon',
-    'Afternoon! Keep it rolling',
-    'Halfway there',
-    'Post-lunch power hour',
-    'Still going strong',
-  ],
-  evening: [
-    'Good evening',
-    'Evening! One more topic?',
-    'Winding down, levelling up',
-    'Night-shift scholar',
-    'Finish the day strong',
-  ],
-} as const;
+const BOTTOM_SPACE = Spacing.xxl;
 
-function slotFor(hour: number): keyof typeof GREETINGS {
-  if (hour < 12) return 'morning';
-  if (hour < 17) return 'afternoon';
-  return 'evening';
-}
+/** Subjects shown on the home row; the rest live behind View All. */
+const ROW_LIMIT = 3;
 
-/**
- * Picks a line deterministically from the day + slot rather than at random.
- *
- * This header re-renders on every keystroke in the search bar, so a random pick
- * would make the greeting flicker while the student types. Seeding off the date
- * keeps it stable all session, but still varies day to day.
- */
-function greeting(now: Date = new Date()): string {
-  const slot = slotFor(now.getHours());
-  const lines = GREETINGS[slot];
-  const seed = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate();
-  return lines[seed % lines.length];
-}
-
-/**
- * Full-width resume card shown in place of the generic `HeroCard` once the
- * student has history. Coloured with the same `accentFor(subjectId)` used by
- * that subject's card in the grid below, so it reads as "the blue subject"
- * consistently across the screen.
- */
-function ContinueLearningCard({ topic }: { topic: OngoingTopic }) {
-  const accent = accentFor(topic.subjectId);
-  const fg = accent.onSolid;
-  // A light accent (yellow) carries a dark `onSolid`; icons drawn on the white
-  // chip need the accent's own hue (or its dark on-colour) to stay visible —
-  // the same computation CourseCard uses for its solid variant.
-  const isLightAccent = accent.onSolid.toLowerCase() !== '#ffffff';
-  const onWhite = isLightAccent ? accent.onSolid : accent.solid;
-  const trackColor = isLightAccent ? 'rgba(27, 42, 107, 0.18)' : 'rgba(255, 255, 255, 0.3)';
-
-  return (
-    <Card
-      onPress={() => router.push(`/topic/${topic.topicId}`)}
-      background={accent.solid}
-      elevated={false}
-      style={styles.continueCard}
-      accessibilityLabel={`Continue learning: ${topic.topicTitle}`}
-      accessibilityHint="Opens where you left off in this topic">
-      <View style={styles.continueTopRow}>
-        <View style={[styles.continueIcon, { backgroundColor: '#ffffff' }]}>
-          <Icon name="play" size={16} color={onWhite} strokeWidth={2.4} />
-        </View>
-        <ThemedText type="caption" style={[styles.eyebrow, { color: fg }]}>
-          CONTINUE LEARNING
-        </ThemedText>
-      </View>
-
-      <ThemedText type="subtitle" style={[styles.continueTitle, { color: fg }]} numberOfLines={2}>
-        {topic.topicTitle}
-      </ThemedText>
-      <ThemedText type="small" style={[styles.continueSubtitle, { color: fg }]} numberOfLines={1}>
-        {topic.chapterTitle} • {topic.subjectName}
-      </ThemedText>
-
-      <View style={styles.progressRow}>
-        <ProgressBar
-          progress={topic.subjectPercent / 100}
-          color={fg}
-          trackColor={trackColor}
-          style={styles.progressBar}
-        />
-        <ThemedText type="caption" style={[styles.progressLabel, { color: fg }]} numberOfLines={1}>
-          {topic.subjectViewedTopics}/{topic.subjectTotalTopics}
-        </ThemedText>
-      </View>
-
-      <View style={styles.resumeRow}>
-        <ThemedText type="defaultSemiBold" style={{ color: fg }}>
-          Resume
-        </ThemedText>
-        <View style={[styles.resumeArrow, { backgroundColor: '#ffffff' }]}>
-          <Icon name="arrow-right" size={18} color={onWhite} strokeWidth={2.4} />
-        </View>
-      </View>
-    </Card>
-  );
-}
+/** Subjects shown in the credits strip. */
+const CREDIT_LIMIT = 4;
 
 export default function LearnScreen() {
   const insets = useSafeAreaInsets();
   const tint = useThemeColor({}, 'tint');
   const iconColor = useThemeColor({}, 'icon');
+  const text = useThemeColor({}, 'text');
+  const link = useThemeColor({}, 'link');
 
   const [query, setQuery] = useState('');
 
@@ -162,12 +53,13 @@ export default function LearnScreen() {
     const me = await api.getMe({ signal });
     // The onboarding gate guarantees a verified profile with a standard set
     // before the tabs mount, so standardId is present here.
-    const [data, ongoingTopic] = await Promise.all([
+    const [data, ongoingTopic, analytics] = await Promise.all([
       api.listSubjects(me.standardId as string, { signal }),
       // Best-effort: a brand-new student (or a request that fails before the
       // backend ships this endpoint) simply has no history — never let it
       // break the Learn tab.
       api.getOngoingTopic({ signal }).catch(() => null),
+      api.getAnalytics({ signal }).catch(() => null),
     ]);
     return {
       name: me.fullName ?? me.name,
@@ -175,6 +67,7 @@ export default function LearnScreen() {
       standardName: me.standardName,
       subjects: data.items,
       ongoingTopic,
+      analytics,
     };
   }, []);
 
@@ -186,79 +79,101 @@ export default function LearnScreen() {
     [subjects, query],
   );
 
+  /**
+   * The design's "credits" figure has no field behind it yet, so the strip
+   * shows how many topics the student has opened in each subject — the closest
+   * thing the API earns per subject. Swap the source here once the backend
+   * exposes real credits; nothing else needs to change.
+   */
+  const credits = useMemo<SubjectCredit[]>(() => {
+    const coverage = data?.analytics?.coverage ?? [];
+    return subjects.slice(0, CREDIT_LIMIT).map((subject) => ({
+      subject,
+      value: coverage.find((c) => c.subjectId === subject.id)?.viewedTopics ?? 0,
+    }));
+  }, [subjects, data]);
+
   if (error) return <ErrorView message={error} onRetry={() => refetch()} />;
 
-  const firstName = (data?.name ?? '').trim().split(/\s+/)[0] || 'there';
-  const standardName = data?.standardName ?? '—';
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-
-  const header = (
-    <View style={styles.headerBlock}>
-      <View style={styles.greetRow}>
-        <View style={styles.greetText}>
-          <ThemedText type="small" style={styles.date}>
-            {today}
-          </ThemedText>
-          {loading ? (
-            <Skeleton width={150} height={18} radius={6} style={{ marginTop: 4 }} />
-          ) : (
-            <ThemedText type="small" style={styles.greeting}>
-              {greeting()}, {firstName} 👋
-            </ThemedText>
-          )}
-        </View>
-        {/* Analytics is a bottom-bar tab, so a header shortcut to it here would
-            just duplicate the control sitting an inch below it. */}
-        <Avatar name={data?.name} uri={data?.image} size={48} online />
-      </View>
-
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search subjects" />
-
-      {loading ? (
-        <Skeleton height={190} radius={Radius.xl} />
-      ) : data?.ongoingTopic ? (
-        <Appear>
-          <ContinueLearningCard topic={data.ongoingTopic} />
-        </Appear>
-      ) : (
-        <HeroCard
-          title="What would you like to learn today?"
-          subtitle="Pick a subject and keep your streak going."
-          cta="Get started"
-          icon="school"
-          onPress={subjects.length > 0 ? () => router.push(`/subject/${subjects[0].id}`) : undefined}
-        />
-      )}
-
-      <SectionHeader title="Your subjects" />
-
-      {loading ? (
-        <View style={styles.skeletonGrid}>
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} width="48%" height={130} radius={28} />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
+  const row = filtered.slice(0, ROW_LIMIT);
 
   return (
-    <FlatList
-      data={loading ? [] : filtered}
-      keyExtractor={(item) => item.id}
-      numColumns={2}
-      columnWrapperStyle={styles.column}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + TAB_BAR_SPACE },
-      ]}
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => refetch(true)} tintColor={tint} colors={[tint]} />
-      }
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        loading ? null : query ? (
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            // A pull-to-refresh must bypass the cached profile.
+            invalidateProfile();
+            refetch(true);
+          }}
+          tintColor={tint}
+          colors={[tint]}
+          progressViewOffset={insets.top}
+        />
+      }>
+      <HomeHeader
+        name={data?.name ?? null}
+        image={data?.image}
+        query={query}
+        onChangeQuery={setQuery}
+      />
+
+      <View style={styles.body}>
+        {loading ? (
+          <Skeleton height={150} radius={Radius.lg} />
+        ) : data?.ongoingTopic ? (
+          <Appear>
+            <ContinueLearningCard
+              topic={data.ongoingTopic}
+              onPress={() => router.push(`/topic/${data.ongoingTopic!.topicId}`)}
+            />
+          </Appear>
+        ) : (
+          <Appear>
+            <LearningBanner
+              onPress={subjects.length > 0 ? () => router.push(`/subject/${subjects[0].id}`) : undefined}
+            />
+          </Appear>
+        )}
+
+        {loading ? <Skeleton height={110} radius={Radius.lg} /> : <SubjectCreditsCard items={credits} />}
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: text }]}>Subjects</Text>
+          {subjects.length > 0 ? (
+            <Pressable
+              onPress={() => router.push('/subjects')}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="View all subjects">
+              <Text style={[styles.viewAll, { color: link }]}>View All</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {loading ? (
+          <View style={styles.row}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} height={SUBJECT_CARD_HEIGHT} radius={Radius.lg} style={styles.cell} />
+            ))}
+          </View>
+        ) : row.length > 0 ? (
+          // A horizontal scroller here would be a second scroll region on a
+          // screen that already has one (see AGENTS.md), so the row fits three
+          // across and View All opens the full grid.
+          <View style={styles.row}>
+            {row.map((subject, index) => (
+              <Appear key={subject.id} delay={index * 60} style={styles.cell}>
+                <SubjectCard subject={subject} onPress={() => router.push(`/subject/${subject.id}`)} />
+              </Appear>
+            ))}
+          </View>
+        ) : query ? (
           <View style={styles.emptySearch}>
             <Icon name="search" size={28} color={iconColor} />
             <ThemedText style={styles.emptySearchText}>No subjects match “{query}”.</ThemedText>
@@ -267,71 +182,41 @@ export default function LearnScreen() {
           <EmptyState
             icon="book"
             title="No subjects yet"
-            hint={`Content for ${standardName} is managed by your school's admin.`}
+            hint={`Content for ${data?.standardName ?? 'your standard'} is managed by your school's admin.`}
           />
-        )
-      }
-      renderItem={({ item, index }) => (
-        <Appear delay={Math.min(index, 8) * 55} style={styles.cell}>
-          <CourseCard
-            title={item.name}
-            category="Subject"
-            icon={iconForSubject(item.name)}
-            accent={accentFor(item.id)}
-            variant="solid"
-            onPress={() => router.push(`/subject/${item.id}`)}
-            accessibilityHint="Opens chapters for this subject"
-          />
-        </Appear>
-      )}
-    />
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
+  flex: { flex: 1 },
+  body: {
     paddingHorizontal: Spacing.lg,
-    flexGrow: 1,
+    paddingTop: Spacing.xl,
+    gap: Spacing.lg,
   },
-  headerBlock: {
-    gap: Spacing.md,
-  },
-  greetRow: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.md,
+    marginTop: Spacing.sm,
   },
-  greetText: {
-    flex: 1,
+  sectionTitle: {
+    fontSize: FontSizes.subtitle,
+    fontFamily: Fonts.bold,
   },
-  date: {
-    opacity: 0.6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  viewAll: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
+    textDecorationLine: 'underline',
   },
-  // A quiet label rather than a headline — the page's weight belongs to the
-  // Continue-learning card and the subject grid. Semibold gives it just enough
-  // presence at this size; the opacity stays high because dimmed bold reads muddy.
-  greeting: {
-    ...fontFor('semibold'),
-    opacity: 0.9,
-    marginTop: 2,
-  },
-  skeletonGrid: {
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: Spacing.md,
-    marginTop: Spacing.xs,
-  },
-  column: {
     gap: Spacing.md,
-    marginBottom: Spacing.md,
   },
-  cell: {
-    flex: 1,
-  },
+  cell: { flex: 1 },
   emptySearch: {
     alignItems: 'center',
     gap: Spacing.sm,
@@ -339,56 +224,5 @@ const styles = StyleSheet.create({
   },
   emptySearchText: {
     opacity: 0.7,
-  },
-  continueCard: {
-    gap: Spacing.sm,
-  },
-  continueTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  continueIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyebrow: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  continueTitle: {
-    marginTop: Spacing.xs,
-  },
-  continueSubtitle: {
-    opacity: 0.9,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  progressBar: {
-    flex: 1,
-  },
-  progressLabel: {
-    minWidth: 40,
-    textAlign: 'right',
-  },
-  resumeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.xs,
-  },
-  resumeArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

@@ -12,9 +12,12 @@ export default function OnboardingLayout() {
         headerStyle: { backgroundColor: Colors.light.background },
         contentStyle: { backgroundColor: Colors.light.background },
       }}>
-      <Stack.Screen name="student-details" options={{ title: 'Student details' }} />
-      <Stack.Screen name="parent-details" options={{ title: 'Parent details' }} />
-      <Stack.Screen name="verify-otp" options={{ title: 'Verify account' }} />
+      {/* Every step draws its own hero / centred title and its own back
+          control, so the nav header is suppressed throughout. */}
+      <Stack.Screen name="student-details" options={{ headerShown: false }} />
+      <Stack.Screen name="parent-details" options={{ headerShown: false }} />
+      <Stack.Screen name="verify-otp" options={{ headerShown: false }} />
+      <Stack.Screen name="welcome" options={{ headerShown: false }} />
     </Stack>
   );
 }

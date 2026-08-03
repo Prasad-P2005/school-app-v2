@@ -1,62 +1,66 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Card } from '@/components/ui/card';
 import { ErrorView } from '@/components/ui/error-view';
-import { Icon } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
+import { Panel } from '@/components/ui/panel';
 import { Screen } from '@/components/ui/screen';
-import { Accents, Radius, Spacing } from '@/constants/theme';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { accentFor, Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { api } from '@/lib/api';
 import type { PracticeDetail } from '@/lib/types';
 
-const ACCENT = Accents[2]; // orange
-
 export default function PracticeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const text = useThemeColor({}, 'text');
+  const muted = useThemeColor({}, 'muted');
 
   const fetcher = useCallback((signal: AbortSignal) => api.getPracticeDetail(id, { signal }), [id]);
-  const { data: practice, loading, error, refreshing, refetch } = useApi<PracticeDetail>(fetcher, { enabled: !!id });
+  const { data: practice, loading, error, refreshing, refetch } = useApi<PracticeDetail>(fetcher, {
+    enabled: !!id,
+  });
 
   if (loading) return <Loading label="Loading practice…" />;
-  if (error || !practice) return <ErrorView message={error ?? 'Practice unavailable.'} onRetry={() => refetch()} />;
+  if (error || !practice) {
+    return <ErrorView message={error ?? 'Practice unavailable.'} onRetry={() => refetch()} />;
+  }
+
+  const accent = accentFor(practice.id);
 
   return (
-    <Screen onRefresh={() => refetch(true)} refreshing={refreshing}>
-      <View style={styles.header}>
-        <View style={[styles.iconWrap, { backgroundColor: ACCENT.soft }]}>
-          <Icon name="bulb" size={30} color={ACCENT.solid} strokeWidth={2} />
-        </View>
-        <ThemedText type="title">{practice.title}</ThemedText>
-      </View>
+    <Screen bleed refreshing={refreshing} onRefresh={() => refetch(true)}>
+      <ScreenHeader
+        title={practice.title}
+        titleColor={accent.solid}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+      />
 
-      <Card>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Instructions
-        </ThemedText>
-        {practice.instructions ? (
-          <ThemedText style={styles.instructions}>{practice.instructions}</ThemedText>
-        ) : (
-          <ThemedText style={styles.muted}>No instructions provided for this practice.</ThemedText>
-        )}
-      </Card>
+      <View style={styles.body}>
+        <Panel title="Instructions">
+          {practice.instructions ? (
+            <Text style={[styles.instructions, { color: text }]}>{practice.instructions}</Text>
+          ) : (
+            <Text style={[styles.instructions, { color: muted }]}>
+              No instructions provided for this practice.
+            </Text>
+          )}
+        </Panel>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'flex-start', gap: Spacing.md, marginBottom: Spacing.lg },
-  iconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: Radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
+  body: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
   },
-  sectionTitle: { marginBottom: Spacing.sm },
-  instructions: { fontSize: 16, lineHeight: 26 },
-  muted: { opacity: 0.6 },
+  instructions: {
+    fontSize: FontSizes.body,
+    lineHeight: 26,
+    fontFamily: Fonts.regular,
+  },
 });

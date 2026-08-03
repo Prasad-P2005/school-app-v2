@@ -4,11 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Screen } from '@/components/ui/screen';
-import { FontSizes, Radius, Spacing } from '@/constants/theme';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
 
 // Simple shape check, not an RFC-complete regex — just enough to catch typos
@@ -16,7 +15,6 @@ import { authClient } from '@/lib/auth';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordScreen() {
-  const danger = useThemeColor({}, 'danger');
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,19 +61,15 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <Screen>
-      <ThemedText type="display">Forgot password</ThemedText>
-      <ThemedText style={styles.subtitle}>
-        Enter the email on your account and we&apos;ll send a 6-digit code.
-      </ThemedText>
+    <Screen bleed>
+      <ScreenHeader
+        title="Forgot password"
+        subtitle="Enter the email on your account and we’ll send a 6-digit code."
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+        error={formError}
+      />
 
       <View style={styles.form}>
-        {formError ? (
-          <View style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
-            <Icon name="x-circle" size={18} color={danger} />
-            <ThemedText style={[styles.errorBannerText, { color: danger }]}>{formError}</ThemedText>
-          </View>
-        ) : null}
         <Input
           label="Email"
           placeholder="you@example.com"
@@ -104,19 +98,15 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  subtitle: { opacity: 0.7, marginBottom: Spacing.lg },
-  form: { gap: Spacing.md },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+  form: {
+    gap: Spacing.xl,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.xxl,
   },
-  errorBannerText: {
-    flex: 1,
-    fontSize: FontSizes.small,
+  note: {
+    opacity: 0.6,
+    marginTop: Spacing.xl,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.screen,
   },
-  note: { opacity: 0.6, marginTop: Spacing.xl, textAlign: 'center' },
 });

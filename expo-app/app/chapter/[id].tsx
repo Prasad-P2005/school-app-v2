@@ -1,96 +1,118 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Appear } from '@/components/ui/appear';
-import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
+import { Panel } from '@/components/ui/panel';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { Screen } from '@/components/ui/screen';
-import { SectionHeader } from '@/components/ui/section-header';
-import { type Accent, Accents, Radius, Spacing } from '@/constants/theme';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { UnitStar } from '@/components/ui/unit-card';
+import { accentFor, Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
 import type { ChapterDetail } from '@/lib/types';
 
-const TOPIC_ACCENT = Accents[1]; // blue
-const TEST_ACCENT = Accents[3]; // purple
-const PRACTICE_ACCENT = Accents[2]; // yellow
-
+/** One unit's contents: its topics, then its tests and practices. */
 export default function ChapterDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const text = useThemeColor({}, 'text');
+  const muted = useThemeColor({}, 'muted');
+  const border = useThemeColor({}, 'border');
 
   const fetcher = useCallback((signal: AbortSignal) => api.getChapterDetail(id, { signal }), [id]);
-  const { data: chapter, loading, error, refreshing, refetch } = useApi<ChapterDetail>(fetcher, { enabled: !!id });
+  const { data: chapter, loading, error, refreshing, refetch } = useApi<ChapterDetail>(fetcher, {
+    enabled: !!id,
+  });
 
-  if (loading) return <Loading label="Loading chapter…" />;
-  if (error || !chapter) return <ErrorView message={error ?? 'Chapter unavailable.'} onRetry={() => refetch()} />;
+  if (loading) return <Loading label="Loading unit…" />;
+  if (error || !chapter) {
+    return <ErrorView message={error ?? 'Unit unavailable.'} onRetry={() => refetch()} />;
+  }
 
+  const accent = accentFor(chapter.id);
   let animIndex = 0;
 
   return (
-    <Screen onRefresh={() => refetch(true)} refreshing={refreshing}>
-      <View style={styles.header}>
-        <ThemedText type="title">{chapter.title}</ThemedText>
-        {chapter.description ? <ThemedText style={styles.description}>{chapter.description}</ThemedText> : null}
+    <Screen bleed refreshing={refreshing} onRefresh={() => refetch(true)}>
+      <ScreenHeader
+        title={chapter.title}
+        titleColor={accent.solid}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+        trailing={<UnitStar number={chapter.order} />}
+      />
+
+      <View style={styles.body}>
+        {chapter.description ? (
+          <Text style={[styles.description, { color: muted }]}>{chapter.description}</Text>
+        ) : null}
+
+        <Panel title="Topics" subtitle={`${chapter.topics.length} in this unit`} flush>
+          {chapter.topics.length === 0 ? (
+            <View style={styles.empty}>
+              <EmptyState icon="file-text" title="No topics yet" />
+            </View>
+          ) : (
+            chapter.topics.map((topic, index) => (
+              <ItemRow
+                key={topic.id}
+                index={animIndex++}
+                icon="file-text"
+                color={accent.solid}
+                title={topic.title}
+                meta={formatDuration(topic.estimatedDuration)}
+                divider={index === 0 ? undefined : border}
+                onPress={() => router.push(`/topic/${topic.id}`)}
+              />
+            ))
+          )}
+        </Panel>
+
+        {chapter.tests.length > 0 ? (
+          <Panel title="Tests" subtitle="Check what you remember" flush>
+            {chapter.tests.map((test, index) => (
+              <ItemRow
+                key={test.id}
+                index={animIndex++}
+                icon="list"
+                color={accent.solid}
+                title={test.title}
+                meta="Quiz"
+                divider={index === 0 ? undefined : border}
+                onPress={() => router.push(`/test/${test.id}`)}
+              />
+            ))}
+          </Panel>
+        ) : null}
+
+        {chapter.practices.length > 0 ? (
+          <Panel title="Practice" subtitle="Try it yourself" flush>
+            {chapter.practices.map((practice, index) => (
+              <ItemRow
+                key={practice.id}
+                index={animIndex++}
+                icon="bulb"
+                color={accent.solid}
+                title={practice.title}
+                divider={index === 0 ? undefined : border}
+                onPress={() => router.push(`/practice/${practice.id}`)}
+              />
+            ))}
+          </Panel>
+        ) : null}
+
+        {chapter.topics.length === 0 && chapter.tests.length === 0 && chapter.practices.length === 0 ? (
+          <Text style={[styles.description, { color: text }]}>
+            This unit has no content yet.
+          </Text>
+        ) : null}
       </View>
-
-      <SectionHeader title={`Topics · ${chapter.topics.length}`} />
-      {chapter.topics.length === 0 ? (
-        <EmptyState icon="file-text" title="No topics yet" />
-      ) : (
-        chapter.topics.map((topic) => (
-          <ItemRow
-            key={topic.id}
-            index={animIndex++}
-            icon="file-text"
-            accent={TOPIC_ACCENT}
-            title={topic.title}
-            meta={formatDuration(topic.estimatedDuration)}
-            metaIcon="clock"
-            onPress={() => router.push(`/topic/${topic.id}`)}
-          />
-        ))
-      )}
-
-      <SectionHeader title={`Tests · ${chapter.tests.length}`} />
-      {chapter.tests.length === 0 ? (
-        <EmptyState icon="list" title="No tests yet" />
-      ) : (
-        chapter.tests.map((test) => (
-          <ItemRow
-            key={test.id}
-            index={animIndex++}
-            icon="list"
-            accent={TEST_ACCENT}
-            title={test.title}
-            meta="Quiz"
-            metaIcon="pencil"
-            onPress={() => router.push(`/test/${test.id}`)}
-          />
-        ))
-      )}
-
-      <SectionHeader title={`Practices · ${chapter.practices.length}`} />
-      {chapter.practices.length === 0 ? (
-        <EmptyState icon="bulb" title="No practices yet" />
-      ) : (
-        chapter.practices.map((practice) => (
-          <ItemRow
-            key={practice.id}
-            index={animIndex++}
-            icon="bulb"
-            accent={PRACTICE_ACCENT}
-            title={practice.title}
-            onPress={() => router.push(`/practice/${practice.id}`)}
-          />
-        ))
-      )}
     </Screen>
   );
 }
@@ -98,55 +120,91 @@ export default function ChapterDetailScreen() {
 interface ItemRowProps {
   index: number;
   icon: IconName;
-  accent: Accent;
+  color: string;
   title: string;
   meta?: string;
-  metaIcon?: IconName;
+  divider?: string;
   onPress: () => void;
 }
 
-function ItemRow({ index, icon, accent, title, meta, metaIcon, onPress }: ItemRowProps) {
+/** A tappable row inside a panel: glyph tile, title, optional meta, chevron. */
+function ItemRow({ index, icon, color, title, meta, divider, onPress }: ItemRowProps) {
+  const text = useThemeColor({}, 'text');
+  const muted = useThemeColor({}, 'muted');
   const iconColor = useThemeColor({}, 'icon');
+  const surface = useThemeColor({}, 'surface');
+
   return (
     <Appear delay={Math.min(index, 10) * 45}>
-      <Card onPress={onPress} style={styles.itemCard} accessibilityLabel={title} accessibilityHint="Opens this item">
-        <View style={styles.itemRow}>
-          <View style={[styles.chip, { backgroundColor: accent.soft }]}>
-            <Icon name={icon} size={22} color={accent.solid} strokeWidth={2} />
-          </View>
-          <View style={styles.itemText}>
-            <ThemedText type="defaultSemiBold" numberOfLines={2}>
-              {title}
-            </ThemedText>
-            {meta ? (
-              <View style={styles.metaRow}>
-                {metaIcon ? <Icon name={metaIcon} size={13} color={iconColor} strokeWidth={2.2} /> : null}
-                <ThemedText type="small" style={styles.meta}>
-                  {meta}
-                </ThemedText>
-              </View>
-            ) : null}
-          </View>
-          <Icon name="chevron-right" size={20} color={iconColor} />
+      <PressableScale
+        onPress={onPress}
+        scaleTo={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint="Opens this item"
+        style={[
+          styles.row,
+          divider ? { borderTopColor: divider, borderTopWidth: Sizes.fieldBorder } : null,
+        ]}>
+        <View style={[styles.tile, { backgroundColor: surface }]}>
+          <Icon name={icon} size={18} color={color} strokeWidth={2} />
         </View>
-      </Card>
+        <View style={styles.rowText}>
+          <Text style={[styles.rowTitle, { color: text }]} numberOfLines={2}>
+            {title}
+          </Text>
+          {meta ? (
+            <Text style={[styles.rowMeta, { color: muted }]} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null}
+        </View>
+        <Icon name="chevron-right" size={18} color={iconColor} />
+      </PressableScale>
     </Appear>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { marginBottom: Spacing.sm, gap: Spacing.xs },
-  description: { opacity: 0.7 },
-  itemCard: { marginBottom: Spacing.sm },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  chip: {
-    width: 46,
-    height: 46,
+  body: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+    gap: Spacing.lg,
+  },
+  description: {
+    fontSize: FontSizes.small,
+    lineHeight: 22,
+    fontFamily: Fonts.regular,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  tile: {
+    width: 36,
+    height: 36,
     borderRadius: Radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  itemText: { flex: 1, gap: 3 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  meta: { opacity: 0.6 },
+  rowText: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    fontSize: FontSizes.small,
+    lineHeight: 20,
+    fontFamily: Fonts.semibold,
+  },
+  rowMeta: {
+    fontSize: FontSizes.caption,
+    fontFamily: Fonts.regular,
+  },
+  empty: {
+    paddingHorizontal: Spacing.lg,
+  },
 });

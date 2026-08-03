@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Radius, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import type { SubjectAccuracy } from '@/lib/types';
-import { cobaltForPercent } from './palette';
+import { rampForPercent } from './palette';
 
 interface SubjectAccuracyChartProps {
   data: SubjectAccuracy[];
@@ -34,7 +34,7 @@ export function SubjectAccuracyChart({ data }: SubjectAccuracyChartProps) {
     <View style={styles.container}>
       {sorted.map((subject) => {
         const percent = Math.max(0, Math.min(100, subject.percent));
-        const color = cobaltForPercent(percent);
+        const color = rampForPercent(percent);
         return (
           <View key={subject.subjectId} style={styles.row}>
             <ThemedText numberOfLines={1} ellipsizeMode="tail" style={styles.label}>

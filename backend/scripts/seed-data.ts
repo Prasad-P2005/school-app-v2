@@ -75,7 +75,7 @@ const content: SeedStandard[] = [
     name: 'Class 6',
     subjects: [
       {
-        name: 'Mathematics',
+        name: 'Maths',
         chapters: [
           {
             title: 'Knowing Our Numbers',
@@ -326,7 +326,7 @@ Here $6 \times 36 = 216 = 12 \times 18$. ✔`,
         ],
       },
       {
-        name: 'Science',
+        name: 'EVS',
         chapters: [
           {
             title: 'Food: Where Does It Come From?',
@@ -667,7 +667,7 @@ This tale is loved because of the **qualities** Taro lives by:
     name: 'Class 7',
     subjects: [
       {
-        name: 'Mathematics',
+        name: 'Maths',
         chapters: [
           {
             title: 'Integers',
@@ -903,7 +903,7 @@ $$
         ],
       },
       {
-        name: 'Science',
+        name: 'EVS',
         chapters: [
           {
             title: 'Nutrition in Plants',
@@ -1248,7 +1248,7 @@ Ravi's imagination drives much of the fun — he invents grand stories about the
     name: 'Class 8',
     subjects: [
       {
-        name: 'Mathematics',
+        name: 'Maths',
         chapters: [
           {
             title: 'Rational Numbers',
@@ -1476,7 +1476,7 @@ so $\sqrt{50}$ is a little more than $7$.`,
         ],
       },
       {
-        name: 'Science',
+        name: 'EVS',
         chapters: [
           {
             title: 'Crop Production and Management',

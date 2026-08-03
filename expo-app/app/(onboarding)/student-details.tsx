@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { StudentDetailsForm } from '@/components/onboarding/student-details-form';
 import { ErrorView } from '@/components/ui/error-view';
 import { Loading } from '@/components/ui/loading';
 import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { loadDraft, saveDraft } from '@/lib/onboarding-draft';
 import type { Standard, StudentDetailsInput } from '@/lib/types';
+
+const HERO = require('@/assets/images/hero-onboarding.png');
 
 export default function StudentDetailsScreen() {
   const fetcher = useCallback(async (signal: AbortSignal) => {
@@ -30,17 +34,28 @@ export default function StudentDetailsScreen() {
   const draft = loadDraft();
 
   return (
-    <Screen edgeTop>
-      <ThemedText type="display">Tell us about the student</ThemedText>
-      <ThemedText style={{ opacity: 0.7, marginBottom: 16 }}>
-        Pick a standard — you&apos;ll only see content for the standard you choose.
-      </ThemedText>
-      <StudentDetailsForm
-        standards={data ?? []}
-        initial={draft.student}
-        submitLabel="Continue"
-        onSubmit={handleSubmit}
+    <Screen bleed>
+      <ScreenHeader
+        image={HERO}
+        title="Create Account"
+        subtitle="Let’s start your learning journey"
+        steps={{ count: 2, current: 0 }}
       />
+      <View style={styles.form}>
+        <StudentDetailsForm
+          standards={data ?? []}
+          initial={draft.student}
+          submitLabel="Next"
+          onSubmit={handleSubmit}
+        />
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  form: {
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.xxl,
+  },
+});

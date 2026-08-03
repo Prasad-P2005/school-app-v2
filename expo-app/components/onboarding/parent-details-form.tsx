@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { ChipSelect } from '@/components/ui/chip-select';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Spacing } from '@/constants/theme';
 import type { ParentDetailsInput } from '@/lib/types';
 
@@ -32,15 +31,14 @@ export function ParentDetailsForm({ initial, submitLabel, loading, onSubmit }: P
   );
   const [email, setEmail] = useState(initial?.email ?? '');
   const [mobile, setMobile] = useState(initial?.mobile ?? '');
-  const [altContact, setAltContact] = useState(initial?.altContact ?? '');
   const [errors, setErrors] = useState<Errors>({});
 
   function submit() {
     const next: Errors = {};
     if (!name.trim()) next.name = 'Parent name is required.';
-    if (!relationship) next.relationship = 'Select a relationship.';
-    if (!EMAIL_RE.test(email.trim())) next.email = 'Enter a valid email.';
     if (mobile.trim().length < 7) next.mobile = 'Enter a valid mobile number.';
+    if (!EMAIL_RE.test(email.trim())) next.email = 'Enter a valid email.';
+    if (!relationship) next.relationship = 'Select a relationship.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     onSubmit({
@@ -48,15 +46,15 @@ export function ParentDetailsForm({ initial, submitLabel, loading, onSubmit }: P
       relationship: relationship as 'father' | 'mother' | 'guardian',
       email: email.trim(),
       mobile: mobile.trim(),
-      altContact: altContact.trim() || null,
+      altContact: null,
     });
   }
 
   return (
     <View style={styles.form}>
       <Input
-        label="Parent / guardian name"
-        placeholder="Full name"
+        label="Parent/Guardian name"
+        placeholder="Parent Kumar"
         autoCapitalize="words"
         value={name}
         onChangeText={(v) => {
@@ -66,19 +64,21 @@ export function ParentDetailsForm({ initial, submitLabel, loading, onSubmit }: P
         error={errors.name}
       />
 
-      <View style={styles.field}>
-        <ThemedText type="small" style={styles.label}>Relationship</ThemedText>
-        <ChipSelect
-          options={RELATIONSHIPS}
-          value={relationship}
-          onChange={(v) => {
-            setRelationship(v);
-            setErrors((e) => ({ ...e, relationship: undefined }));
-          }}
-        />
-        {errors.relationship ? <ThemedText type="small" style={styles.error}>{errors.relationship}</ThemedText> : null}
-      </View>
+      <Input
+        label="Mobile number"
+        placeholder="Parent mobile number"
+        keyboardType="phone-pad"
+        value={mobile}
+        onChangeText={(v) => {
+          setMobile(v);
+          setErrors((e) => ({ ...e, mobile: undefined }));
+        }}
+        error={errors.mobile}
+      />
 
+      {/* Not in the mockup, but the verification code is emailed — the flow has
+          no way to reach the parent without it. Drop this field only once OTP
+          moves to SMS on the number above. */}
       <Input
         label="Parent email"
         placeholder="parent@example.com"
@@ -91,34 +91,29 @@ export function ParentDetailsForm({ initial, submitLabel, loading, onSubmit }: P
         }}
         error={errors.email}
       />
-      <Input
-        label="Parent mobile number"
-        placeholder="10-digit number"
-        keyboardType="phone-pad"
-        value={mobile}
-        onChangeText={(v) => {
-          setMobile(v);
-          setErrors((e) => ({ ...e, mobile: undefined }));
+
+      <Select
+        label="Relationship"
+        placeholder="Select relationship"
+        sheetTitle="Relationship"
+        options={RELATIONSHIPS}
+        value={relationship}
+        onChange={(v) => {
+          setRelationship(v);
+          setErrors((e) => ({ ...e, relationship: undefined }));
         }}
-        error={errors.mobile}
-      />
-      <Input
-        label="Alternate contact"
-        placeholder="Optional"
-        keyboardType="phone-pad"
-        value={altContact}
-        onChangeText={setAltContact}
+        error={errors.relationship}
       />
 
-      <Button title={submitLabel} size="lg" loading={loading} onPress={submit} style={styles.submit} />
+      {/* Holds the CTA at the bottom of the sheet, as drawn. */}
+      <View style={styles.spacer} />
+
+      <Button title={submitLabel} size="lg" loading={loading} onPress={submit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: Spacing.md },
-  field: { gap: Spacing.xs },
-  label: { opacity: 0.8, marginLeft: Spacing.xs },
-  error: { color: '#dc2626', marginLeft: Spacing.xs },
-  submit: { marginTop: Spacing.sm },
+  form: { flex: 1, gap: Spacing.xl },
+  spacer: { flex: 1, minHeight: Spacing.xxl },
 });

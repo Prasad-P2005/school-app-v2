@@ -59,6 +59,11 @@ export function clearDraft(): void {
  * Where to resume the wizard. The backend is authoritative once data is
  * committed (parent/otp/complete). Before commit (backend says 'student'),
  * fall back to the local draft so a half-filled wizard resumes correctly.
+ *
+ * The draft can only advance the step for an account that has never committed
+ * parent details. Once a parent row exists, a stale draft left on the device
+ * would skip a student whose standard went missing straight past the step that
+ * actually needs them — see the gate, which handles the verified case entirely.
  */
 export function resolveStartStep(
   me: StudentProfile,
@@ -68,5 +73,5 @@ export function resolveStartStep(
   if (backend === 'parent' || backend === 'otp') return backend;
   if (backend === 'complete') return 'otp'; // caller checks `complete` first; defensive only
   const studentDone = Boolean(draft.student.standardId && draft.student.fullName?.trim());
-  return studentDone ? 'parent' : 'student';
+  return studentDone && !me.parent ? 'parent' : 'student';
 }

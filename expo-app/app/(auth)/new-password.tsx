@@ -2,13 +2,11 @@ import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInput, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Screen } from '@/components/ui/screen';
-import { FontSizes, Radius, Spacing } from '@/constants/theme';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
 import { clearResetSession, getResetSession } from '@/lib/reset-session';
 
@@ -22,7 +20,6 @@ export default function NewPasswordScreen() {
   // every render would turn that clear into a redirect fired out from under the
   // navigation we're already performing.
   const [session] = useState(getResetSession);
-  const danger = useThemeColor({}, 'danger');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -86,18 +83,14 @@ export default function NewPasswordScreen() {
   if (!session) return <Redirect href="/(auth)/forgot-password" />;
 
   return (
-    <Screen>
-      <ThemedText type="display">New password</ThemedText>
-      <ThemedText style={styles.subtitle}>Choose a password you haven&apos;t used before.</ThemedText>
+    <Screen bleed>
+      <ScreenHeader
+        title="New password"
+        subtitle="Choose a password you haven’t used before."
+        error={formError}
+      />
 
       <View style={styles.form}>
-        {formError ? (
-          <View
-            style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
-            <Icon name="x-circle" size={18} color={danger} />
-            <ThemedText style={[styles.errorBannerText, { color: danger }]}>{formError}</ThemedText>
-          </View>
-        ) : null}
         <Input
           label="New password"
           placeholder="At least 8 characters"
@@ -140,18 +133,9 @@ export default function NewPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  subtitle: { opacity: 0.7, marginBottom: Spacing.lg },
-  form: { gap: Spacing.md },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  errorBannerText: {
-    flex: 1,
-    fontSize: FontSizes.small,
+  form: {
+    gap: Spacing.xl,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.xxl,
   },
 });

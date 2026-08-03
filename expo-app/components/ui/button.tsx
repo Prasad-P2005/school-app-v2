@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
+import { Brand, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Icon, type IconName } from './icon';
 import { PressableScale } from './pressable-scale';
@@ -28,9 +28,9 @@ interface ButtonProps {
 }
 
 const SIZES: Record<Size, { height: number; font: number; padH: number; icon: number }> = {
-  sm: { height: 42, font: FontSizes.small, padH: Spacing.lg, icon: 16 },
-  md: { height: 52, font: FontSizes.body, padH: Spacing.xl, icon: 18 },
-  lg: { height: 56, font: FontSizes.body, padH: Spacing.xl, icon: 20 },
+  sm: { height: 40, font: FontSizes.small, padH: Spacing.lg, icon: 16 },
+  md: { height: 48, font: FontSizes.body, padH: Spacing.xl, icon: 18 },
+  lg: { height: Sizes.button, font: FontSizes.body, padH: Spacing.xl, icon: 20 },
 };
 
 export function Button({
@@ -51,8 +51,6 @@ export function Button({
   const onTint = useThemeColor({}, 'onTint');
   const danger = useThemeColor({}, 'danger');
   const surface = useThemeColor({}, 'surface');
-  const navy = useThemeColor({}, 'navy');
-  const background = useThemeColor({}, 'background');
   const text = useThemeColor({}, 'text');
 
   const palettes: Record<Variant, { bg: string; fg: string; border?: string }> = {
@@ -61,8 +59,12 @@ export function Button({
     outline: { bg: 'transparent', fg: tint, border: tint },
     ghost: { bg: 'transparent', fg: tint },
     danger: { bg: danger, fg: '#ffffff' },
-    light: { bg: '#ffffff', fg: navy },
-    social: { bg: background, fg: text, border: '#dadce0' },
+    // A white button only ever sits on a coloured surface (hero card, intro
+    // gradient), so its label is the fixed brand plum — the themed `tint` is a
+    // pale lilac in dark mode and would be unreadable on white.
+    light: { bg: '#ffffff', fg: Brand },
+    // The mockup's Google button: flat muted surface, no border, dark label.
+    social: { bg: surface, fg: text },
   };
 
   const p = palettes[variant];
@@ -106,7 +108,9 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: MIN_TOUCH_TARGET,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm,
+    // Android needs this for borderRadius to actually clip the fill.
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

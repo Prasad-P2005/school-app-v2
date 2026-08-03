@@ -1,22 +1,28 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
-import { Input } from '@/components/ui/input';
+import { OtpInput } from '@/components/ui/otp-input';
 import { Screen } from '@/components/ui/screen';
-import { FontSizes, Radius, Spacing } from '@/constants/theme';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { setResetSession } from '@/lib/reset-session';
 
+const HERO = require('@/assets/images/hero-otp.png');
+
 const RESEND_COOLDOWN_SECONDS = 60;
+
+/** Digits the backend issues. The mockup draws five boxes; the code is six. */
+const CODE_LENGTH = 6;
 
 export default function VerifyResetCodeScreen() {
   const { email } = useLocalSearchParams<{ email: string }>();
-  const danger = useThemeColor({}, 'danger');
+  const muted = useThemeColor({}, 'muted');
+  const link = useThemeColor({}, 'link');
+
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -49,8 +55,8 @@ export default function VerifyResetCodeScreen() {
   }, [resendAt]);
 
   async function handleVerify() {
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code.');
+    if (!new RegExp(`^\\d{${CODE_LENGTH}}$`).test(code)) {
+      setError(`Enter the ${CODE_LENGTH}-digit code.`);
       return;
     }
     setError(null);
@@ -129,60 +135,82 @@ export default function VerifyResetCodeScreen() {
     }
   }
 
-  return (
-    <Screen>
-      <ThemedText type="display">Enter code</ThemedText>
-      <ThemedText style={styles.subtitle}>
-        We sent a 6-digit code to {email}. It won&apos;t stay valid for long, so use it soon.
-      </ThemedText>
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace('/(auth)/forgot-password');
+  }
 
-      <View style={styles.form}>
-        {formError ? (
-          <View style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
-            <Icon name="x-circle" size={18} color={danger} />
-            <ThemedText style={[styles.errorBannerText, { color: danger }]}>{formError}</ThemedText>
-          </View>
-        ) : null}
-        <Input
-          label="Verification code"
-          placeholder="123456"
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          maxLength={6}
+  const resendDisabled = resending || cooldown > 0;
+
+  return (
+    <Screen bleed contentContainerStyle={styles.grow}>
+      <ScreenHeader
+        image={HERO}
+        title="OTP Verification"
+        subtitle={`We have sent an OTP to ${email}`}
+        onBack={handleBack}
+        error={formError}
+      />
+
+      <View style={styles.body}>
+        <OtpInput
           value={code}
-          onChangeText={(v) => {
-            setCode(v.replace(/\D/g, ''));
+          onChange={(v) => {
+            setCode(v);
             if (error) setError(null);
             if (formError) setFormError(null);
           }}
+          length={CODE_LENGTH}
           error={error}
         />
-        <Button title="Continue" size="lg" loading={verifying} onPress={handleVerify} />
-        <Button
-          title={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
-          variant="ghost"
-          loading={resending}
-          disabled={cooldown > 0}
-          onPress={handleResend}
-        />
+
+        <View style={styles.resend}>
+          <Text style={[styles.helper, { color: muted }]}>Didn&apos;t receive OTP code?</Text>
+          <Pressable
+            onPress={handleResend}
+            disabled={resendDisabled}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Resend OTP"
+            accessibilityState={{ disabled: resendDisabled, busy: resending }}>
+            <Text style={[styles.link, { color: resendDisabled ? muted : link }]}>
+              {cooldown > 0 ? `Resend OTP in ${cooldown}s` : resending ? 'Sending…' : 'Resend OTP'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Pushes the CTA to the bottom of the sheet, as drawn. */}
+        <View style={styles.spacer} />
+
+        <Button title="Verify code" size="lg" loading={verifying} onPress={handleVerify} />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  subtitle: { opacity: 0.7, marginBottom: Spacing.lg },
-  form: { gap: Spacing.md },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  errorBannerText: {
+  grow: { flexGrow: 1 },
+  body: {
     flex: 1,
-    fontSize: FontSizes.small,
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.xxl,
   },
+  resend: {
+    alignItems: 'center',
+    marginTop: Spacing.xl,
+    gap: Spacing.xs,
+  },
+  helper: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+  },
+  link: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
+    textDecorationLine: 'underline',
+  },
+  spacer: { flex: 1, minHeight: Spacing.xxl },
 });

@@ -1,30 +1,24 @@
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  type TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { GoogleLogo } from '@/components/ui/google-logo';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Logo } from '@/components/ui/logo';
-import { FontSizes, Radius, Spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
+
+const HERO = require('@/assets/images/hero-onboarding.png');
 
 type FieldErrors = { name?: string; email?: string; password?: string; confirm?: string };
 
 export default function SignupScreen() {
-  const background = useThemeColor({}, 'background');
-  const surface = useThemeColor({}, 'surface');
-  const danger = useThemeColor({}, 'danger');
+  const muted = useThemeColor({}, 'muted');
+  const link = useThemeColor({}, 'link');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -94,31 +88,19 @@ export default function SignupScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, { backgroundColor: background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive">
-        <View style={styles.header}>
-          <View style={styles.logo}>
-            <Logo size={72} />
-          </View>
-          <ThemedText type="display">Create account</ThemedText>
-          <ThemedText style={styles.subtitle}>Start your learning journey</ThemedText>
-        </View>
+    <Screen bleed>
+      <ScreenHeader
+        image={HERO}
+        title="Sign Up"
+        subtitle="Let’s start your learning journey"
+        error={formError}
+      />
 
+      <View style={styles.body}>
         <View style={styles.form}>
-          {formError ? (
-            <View style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
-              <Icon name="x-circle" size={18} color={danger} />
-              <ThemedText style={[styles.errorBannerText, { color: danger }]}>{formError}</ThemedText>
-            </View>
-          ) : null}
           <Input
             label="Full name"
-            placeholder="Jane Doe"
+            placeholder="Rohan Kumar"
             textContentType="name"
             autoComplete="name"
             autoCapitalize="words"
@@ -179,27 +161,22 @@ export default function SignupScreen() {
             onSubmitEditing={handleEmailSignUp}
             error={errors.confirm}
           />
-
-          <Button
-            title="Create account"
-            size="lg"
-            loading={loading}
-            onPress={handleEmailSignUp}
-            style={styles.submit}
-          />
         </View>
 
-        <View style={styles.divider}>
-          <View style={[styles.line, { backgroundColor: surface }]} />
-          <ThemedText type="small" style={styles.orText}>
-            or
-          </ThemedText>
-          <View style={[styles.line, { backgroundColor: surface }]} />
-        </View>
+        <Button
+          title="Sign Up"
+          size="lg"
+          loading={loading}
+          onPress={handleEmailSignUp}
+          style={styles.submit}
+        />
+
+        <Text style={[styles.helper, styles.spaced, { color: muted }]}>Or continue with</Text>
 
         <Button
           title="Continue with Google"
           variant="social"
+          size="lg"
           leading={<GoogleLogo size={20} />}
           loading={socialLoading === 'google'}
           disabled={socialLoading !== null}
@@ -207,74 +184,39 @@ export default function SignupScreen() {
         />
 
         <View style={styles.footer}>
-          <ThemedText style={styles.footerText}>Already have an account? </ThemedText>
-          <Link href="/(auth)/login" push>
-            <ThemedText type="link">Sign in</ThemedText>
+          <Text style={[styles.helper, { color: muted }]}>Already have an account? </Text>
+          {/* `dismissTo` pops back to the login screen this was pushed from
+              instead of stacking a second copy of it. */}
+          <Link href="/(auth)/login" dismissTo>
+            <Text style={[styles.link, { color: link }]}>Log In</Text>
           </Link>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
+  body: {
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.xxl,
   },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-  },
-  header: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: Spacing.sm,
-  },
-  logo: {
-    marginBottom: Spacing.md,
-  },
-  subtitle: {
-    opacity: 0.7,
-  },
-  form: {
-    gap: Spacing.md,
-  },
-  submit: {
-    marginTop: Spacing.sm,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  errorBannerText: {
-    flex: 1,
+  form: { gap: Spacing.xl },
+  submit: { marginTop: Spacing.xxl },
+  helper: {
     fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+    textAlign: 'center',
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  line: {
-    flex: 1,
-    height: 1.5,
-  },
-  orText: {
-    opacity: 0.6,
+  spaced: { marginTop: Spacing.xl, marginBottom: Spacing.lg },
+  link: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: Spacing.xs,
-  },
-  footerText: {
-    opacity: 0.8,
+    alignItems: 'baseline',
+    marginTop: Spacing.xl,
   },
 });

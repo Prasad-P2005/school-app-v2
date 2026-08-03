@@ -73,7 +73,11 @@ const baseEnvSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional(),
   UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(25),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  // Per user (see rate-limit.middleware.ts), not per IP. One screen in the app
+  // costs 2-4 requests, so 100/15min throttled a single student browsing
+  // normally; 600 is ~40 requests a minute sustained, which is still far below
+  // anything abusive but leaves ordinary use alone.
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   UPLOAD_DIR: z.string().default('uploads'),

@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Spacing } from '@/constants/theme';
 import type { SubjectCoverage } from '@/lib/types';
-import { COBALT_RAMP, LINE_COLOR } from './palette';
+import { BRAND_RAMP, LINE_COLOR } from './palette';
 
 interface CoverageMetersProps {
   coverage: SubjectCoverage[];
@@ -38,7 +38,7 @@ export function CoverageMeters({ coverage }: CoverageMetersProps) {
                 {percent}%
               </ThemedText>
             </View>
-            <ProgressBar progress={percent / 100} color={LINE_COLOR} trackColor={COBALT_RAMP[0]} height={10} />
+            <ProgressBar progress={percent / 100} color={LINE_COLOR} trackColor={BRAND_RAMP[0]} height={10} />
             <ThemedText type="caption" style={styles.caption}>
               {subject.viewedTopics} / {subject.totalTopics} topics
             </ThemedText>

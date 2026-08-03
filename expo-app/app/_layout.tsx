@@ -1,5 +1,6 @@
 import {
   Poppins_400Regular,
+  Poppins_400Regular_Italic,
   Poppins_500Medium,
   Poppins_600SemiBold,
   Poppins_700Bold,
@@ -56,6 +57,7 @@ export default function RootLayout() {
 
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
+    Poppins_400Regular_Italic,
     Poppins_500Medium,
     Poppins_600SemiBold,
     Poppins_700Bold,
@@ -114,14 +116,18 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="intro" options={{ headerShown: false }} />
-        <Stack.Screen name="choose-standard" options={{ title: 'Choose Standard', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="subject/[id]" options={{ title: 'Chapters' }} />
-        <Stack.Screen name="chapter/[id]" options={{ title: 'Chapter' }} />
+        {/* Draws its own header and back control. */}
+        <Stack.Screen name="subjects" options={{ headerShown: false }} />
+        <Stack.Screen name="choose-standard" options={{ headerShown: false }} />
+        {/* Both draw their own header and back control. */}
+        <Stack.Screen name="subject/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="chapter/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="topic/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="test/[id]" options={{ title: 'Test' }} />
-        <Stack.Screen name="practice/[id]" options={{ title: 'Practice' }} />
-        <Stack.Screen name="edit-student" options={{ title: 'Edit student details' }} />
-        <Stack.Screen name="edit-parent" options={{ title: 'Edit parent details' }} />
+        <Stack.Screen name="test/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="practice/[id]" options={{ headerShown: false }} />
+        {/* Both draw their own header and back control. */}
+        <Stack.Screen name="edit-student" options={{ headerShown: false }} />
+        <Stack.Screen name="edit-parent" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style="dark" />
       </ThemeProvider>

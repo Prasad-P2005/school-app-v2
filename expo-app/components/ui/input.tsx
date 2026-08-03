@@ -1,8 +1,7 @@
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
+import { Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Icon } from './icon';
 
@@ -15,32 +14,39 @@ interface InputProps extends TextInputProps {
   toggleSecure?: boolean;
 }
 
+/**
+ * The canonical text field: a bold label above a white, hairline-bordered
+ * control. Focus thickens the border to the brand tint rather than changing
+ * the box size, so nothing reflows as the user tabs through a form.
+ */
 export const Input = forwardRef<TextInput, InputProps>(function Input(
   { label, error, toggleSecure = false, secureTextEntry, style, accessibilityLabel, onFocus, onBlur, ...props },
   ref,
 ) {
-  const surface = useThemeColor({}, 'surface');
+  const field = useThemeColor({}, 'field');
+  const fieldBorder = useThemeColor({}, 'fieldBorder');
+  const labelColor = useThemeColor({}, 'label');
+  const placeholder = useThemeColor({}, 'placeholder');
   const text = useThemeColor({}, 'text');
-  const icon = useThemeColor({}, 'icon');
   const danger = useThemeColor({}, 'danger');
   const tint = useThemeColor({}, 'tint');
 
   const [hidden, setHidden] = useState(true);
   const [focused, setFocused] = useState(false);
   const isSecure = toggleSecure ? hidden : secureTextEntry;
-  const borderColor = error ? danger : focused ? tint : 'transparent';
+
+  const borderColor = error ? danger : focused ? tint : fieldBorder;
+  const borderWidth = focused || error ? Sizes.fieldBorderFocus : Sizes.fieldBorder;
 
   return (
-    <View style={styles.wrap}>
+    <View>
       {label ? (
-        <ThemedText style={styles.label} type="small">
-          {label}
-        </ThemedText>
+        <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
       ) : null}
       <View style={styles.inputRow}>
         <TextInput
           ref={ref}
-          placeholderTextColor={icon}
+          placeholderTextColor={placeholder}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel={accessibilityLabel ?? label}
@@ -56,7 +62,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           style={[
             styles.input,
             toggleSecure ? styles.inputWithToggle : null,
-            { backgroundColor: surface, color: text, borderColor },
+            { backgroundColor: field, color: text, borderColor, borderWidth },
             style,
           ]}
           {...props}
@@ -68,37 +74,30 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
             accessibilityRole="button"
             accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
             style={styles.toggle}>
-            <Icon name={hidden ? 'eye' : 'eye-off'} size={20} color={icon} />
+            <Icon name={hidden ? 'eye' : 'eye-off'} size={18} color={placeholder} />
           </Pressable>
         ) : null}
       </View>
-      {error ? (
-        <ThemedText type="small" style={[styles.error, { color: danger }]}>
-          {error}
-        </ThemedText>
-      ) : null}
+      {error ? <Text style={[styles.error, { color: danger }]}>{error}</Text> : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  wrap: {
-    gap: Spacing.xs,
-  },
   label: {
-    opacity: 0.8,
-    marginLeft: Spacing.xs,
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.bold,
+    marginBottom: Spacing.sm,
   },
   inputRow: {
     position: 'relative',
     justifyContent: 'center',
   },
   input: {
-    height: 54,
-    minHeight: MIN_TOUCH_TARGET,
-    borderWidth: 1.5,
-    borderRadius: Radius.lg,
+    height: Sizes.field,
+    borderRadius: Radius.sm,
     paddingHorizontal: Spacing.lg,
+    paddingVertical: 0,
     fontSize: FontSizes.body,
     fontFamily: Fonts.regular,
   },
@@ -114,7 +113,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   error: {
-    marginTop: 2,
-    marginLeft: Spacing.xs,
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+    marginTop: Spacing.xs,
   },
 });

@@ -1,9 +1,9 @@
 /**
- * The app logo — a cobalt squircle with the white brand mark, drawn from vector
+ * The app logo — a plum squircle with the white brand mark, drawn from vector
  * data so it stays crisp at any size. The drop-shadow filters from the source
  * SVG are intentionally dropped: react-native-svg's `<filter>` support is
  * unreliable on the New Architecture, and the flat mark reads cleanly without
- * them. Placed on a `#0140ED` background the squircle blends in and only the
+ * them. Placed on a `Brand` background the squircle blends in and only the
  * white mark shows, which is how the splash uses it.
  *
  * The path `d` strings are exported (not just inlined) so the animated splash
@@ -12,7 +12,9 @@
  */
 import { SvgXml } from 'react-native-svg';
 
-/** Cobalt squircle background path (viewBox `0 0 1024 1024`). */
+import { Brand } from '@/constants/theme';
+
+/** Squircle background path (viewBox `0 0 1024 1024`). */
 export const LOGO_SQUIRCLE_D =
   'M29 512C29 331.433 29 241.148 67.8257 173.9C93.261 129.845 129.845 93.261 173.9 67.8257C241.148 29 331.433 29 512 29C692.567 29 782.852 29 850.1 67.8257C894.154 93.261 930.739 129.845 956.174 173.9C995 241.148 995 331.433 995 512C995 692.567 995 782.852 956.174 850.1C930.739 894.154 894.154 930.739 850.1 956.174C782.852 995 692.567 995 512 995C331.433 995 241.148 995 173.9 956.174C129.845 930.739 93.261 894.154 67.8257 850.1C29 782.852 29 692.567 29 512Z';
 
@@ -32,7 +34,7 @@ const MARK_INNER_D =
 export const MARK_FULL_D = `${MARK_OUTER_D}${MARK_INNER_D}`;
 
 const LOGO_XML = `<svg viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="${LOGO_SQUIRCLE_D}" fill="#0140ED"/>
+<path d="${LOGO_SQUIRCLE_D}" fill="${Brand}"/>
 <path fill-rule="evenodd" clip-rule="evenodd" d="${MARK_FULL_D}" fill="#ffffff"/>
 </svg>`;
 

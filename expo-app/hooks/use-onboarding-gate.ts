@@ -45,6 +45,16 @@ export function useOnboardingGate(): OnboardingGate {
           setReady(true);
           return;
         }
+        // A verified student who is only missing a standard — the admin removed
+        // the one they had, or content was reseeded — needs the standard
+        // picker, NOT the sign-up wizard. The wizard would walk them through
+        // parent details into the OTP screen, where the backend refuses to send
+        // a code to an already-verified parent: a dead end with no way out.
+        if (me.parent?.verified && !me.standardId) {
+          router.replace('/choose-standard');
+          setReady(true);
+          return;
+        }
         const step = resolveStartStep(me, loadDraft());
         router.replace(STEP_ROUTES[step] as never);
         setReady(true);

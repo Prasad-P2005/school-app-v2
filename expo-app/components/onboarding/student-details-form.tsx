@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { ChipSelect } from '@/components/ui/chip-select';
+import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
-import { Radius, Spacing } from '@/constants/theme';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { Segmented } from '@/components/ui/segmented';
+import { Select } from '@/components/ui/select';
+import { Spacing } from '@/constants/theme';
 import type { Standard, StudentDetailsInput } from '@/lib/types';
 
 interface Props {
@@ -20,27 +19,15 @@ interface Props {
 
 type Errors = { standardId?: string; fullName?: string };
 
+/**
+ * Mockup wording. The values stay `male`/`female`/`other` so the API contract
+ * is untouched — only the labels speak the product's voice.
+ */
 const GENDERS = [
-  { label: 'Male', value: 'male' as const },
-  { label: 'Female', value: 'female' as const },
+  { label: 'Boy', value: 'male' as const },
+  { label: 'Girl', value: 'female' as const },
   { label: 'Other', value: 'other' as const },
 ];
-
-/** Format a Date as a local 'YYYY-MM-DD' string (no timezone shift). */
-function toYMD(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-/** Parse a 'YYYY-MM-DD' string to a local Date, or null if empty/invalid. */
-function parseYMD(value?: string | null): Date | null {
-  if (!value) return null;
-  const [y, m, d] = value.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
-}
 
 export function StudentDetailsForm({ standards, initial, submitLabel, loading, onSubmit }: Props) {
   const [standardId, setStandardId] = useState<string | null>(initial?.standardId ?? null);
@@ -51,26 +38,11 @@ export function StudentDetailsForm({ standards, initial, submitLabel, loading, o
   const [section, setSection] = useState(initial?.section ?? '');
   const [rollNumber, setRollNumber] = useState(initial?.rollNumber ?? '');
   const [errors, setErrors] = useState<Errors>({});
-  const [showPicker, setShowPicker] = useState(false);
-  const surface = useThemeColor({}, 'surface');
-  const textColor = useThemeColor({}, 'text');
-  const iconColor = useThemeColor({}, 'icon');
-
-  function onChangeDob(event: DateTimePickerEvent, date?: Date) {
-    // On Android the picker is a modal dialog that dismisses itself; on iOS the
-    // inline spinner stays open until the user taps Done.
-    if (Platform.OS === 'android') {
-      setShowPicker(false);
-      if (event.type === 'set' && date) setDob(toYMD(date));
-    } else if (date) {
-      setDob(toYMD(date));
-    }
-  }
 
   function submit() {
     const next: Errors = {};
-    if (!standardId) next.standardId = 'Please choose a standard.';
     if (!fullName.trim()) next.fullName = 'Full name is required.';
+    if (!standardId) next.standardId = 'Please choose a standard.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     onSubmit({
@@ -86,22 +58,9 @@ export function StudentDetailsForm({ standards, initial, submitLabel, loading, o
 
   return (
     <View style={styles.form}>
-      <View style={styles.field}>
-        <ThemedText type="small" style={styles.label}>Standard</ThemedText>
-        <ChipSelect
-          options={standards.map((s) => ({ label: s.name, value: s.id }))}
-          value={standardId}
-          onChange={(v) => {
-            setStandardId(v);
-            setErrors((e) => ({ ...e, standardId: undefined }));
-          }}
-        />
-        {errors.standardId ? <ThemedText type="small" style={styles.error}>{errors.standardId}</ThemedText> : null}
-      </View>
-
       <Input
         label="Full name"
-        placeholder="Jane Doe"
+        placeholder="Rohan Kumar"
         autoCapitalize="words"
         value={fullName}
         onChangeText={(v) => {
@@ -110,39 +69,45 @@ export function StudentDetailsForm({ standards, initial, submitLabel, loading, o
         }}
         error={errors.fullName}
       />
-      <View style={styles.field}>
-        <ThemedText type="small" style={styles.label}>Date of birth</ThemedText>
-        <Pressable
-          onPress={() => setShowPicker(true)}
-          style={[styles.dobField, { backgroundColor: surface }]}
-          accessibilityRole="button"
-          accessibilityLabel="Select date of birth">
-          <ThemedText style={{ color: dob ? textColor : iconColor }}>{dob || 'Select date'}</ThemedText>
-        </Pressable>
-        {showPicker ? (
-          <View style={Platform.OS === 'ios' ? styles.iosPicker : undefined}>
-            <DateTimePicker
-              value={parseYMD(dob) ?? new Date(2010, 0, 1)}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              maximumDate={new Date()}
-              onChange={onChangeDob}
-            />
-            {Platform.OS === 'ios' ? (
-              <Button title="Done" variant="secondary" onPress={() => setShowPicker(false)} />
-            ) : null}
-          </View>
-        ) : null}
+
+      <View style={styles.row}>
+        <View style={styles.cell}>
+          <Segmented label="Select Gender" options={GENDERS} value={gender} onChange={setGender} />
+        </View>
+        <View style={styles.cell}>
+          <DateField label="Date of birth" placeholder="Date of birth" value={dob} onChange={setDob} />
+        </View>
       </View>
 
-      <View style={styles.field}>
-        <ThemedText type="small" style={styles.label}>Gender</ThemedText>
-        <ChipSelect options={GENDERS} value={gender} onChange={setGender} />
-      </View>
+      <Select
+        label="Select standard"
+        placeholder="1st standard"
+        sheetTitle="Select standard"
+        options={standards.map((s) => ({ label: s.name, value: s.id }))}
+        value={standardId}
+        onChange={(v) => {
+          setStandardId(v);
+          setErrors((e) => ({ ...e, standardId: undefined }));
+        }}
+        error={errors.standardId}
+      />
 
-      <Input label="School name" placeholder="Optional" value={schoolName} onChangeText={setSchoolName} />
-      <Input label="Section" placeholder="Optional" value={section} onChangeText={setSection} />
-      <Input label="Roll number" placeholder="Optional" value={rollNumber} onChangeText={setRollNumber} />
+      <Input label="School name" placeholder="Vidya mandir" value={schoolName} onChangeText={setSchoolName} />
+
+      <View style={styles.row}>
+        <View style={styles.cell}>
+          <Input label="Section" placeholder="Section" value={section} onChangeText={setSection} />
+        </View>
+        <View style={styles.cell}>
+          <Input
+            label="Roll number"
+            placeholder="Roll number"
+            keyboardType="number-pad"
+            value={rollNumber}
+            onChangeText={setRollNumber}
+          />
+        </View>
+      </View>
 
       <Button title={submitLabel} size="lg" loading={loading} onPress={submit} style={styles.submit} />
     </View>
@@ -150,16 +115,8 @@ export function StudentDetailsForm({ standards, initial, submitLabel, loading, o
 }
 
 const styles = StyleSheet.create({
-  form: { gap: Spacing.md },
-  field: { gap: Spacing.xs },
-  label: { opacity: 0.8, marginLeft: Spacing.xs },
-  error: { color: '#dc2626', marginLeft: Spacing.xs },
-  submit: { marginTop: Spacing.sm },
-  dobField: {
-    height: 54,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.lg,
-    justifyContent: 'center',
-  },
-  iosPicker: { gap: Spacing.sm },
+  form: { gap: Spacing.xl },
+  row: { flexDirection: 'row', gap: Spacing.md },
+  cell: { flex: 1 },
+  submit: { marginTop: Spacing.md },
 });

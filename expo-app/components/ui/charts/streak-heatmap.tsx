@@ -8,7 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import type { ActivityDay } from '@/lib/types';
 import { HeroStat } from './hero-stat';
-import { COBALT_RAMP, cobaltForShare } from './palette';
+import { BRAND_RAMP, rampForShare } from './palette';
 
 interface StreakHeatmapProps {
   /** A contiguous run of days ending today — gaps are present with 0, not omitted. */
@@ -104,7 +104,7 @@ export function StreakHeatmap({ activity, streak }: StreakHeatmapProps) {
                 if (!day) return null;
                 const x = wi * (cellSize + CELL_GAP);
                 const y = di * (cellSize + CELL_GAP);
-                const color = day.topicViews === 0 ? neutral : cobaltForShare(day.topicViews, maxViews);
+                const color = day.topicViews === 0 ? neutral : rampForShare(day.topicViews, maxViews);
                 return <Rect key={`${wi}-${di}`} x={x} y={y} width={cellSize} height={cellSize} rx={2} fill={color} />;
               }),
             )}
@@ -121,7 +121,7 @@ export function StreakHeatmap({ activity, streak }: StreakHeatmapProps) {
             Less
           </ThemedText>
           <View style={[styles.swatch, { backgroundColor: neutral }]} />
-          {COBALT_RAMP.map((c) => (
+          {BRAND_RAMP.map((c) => (
             <View key={c} style={[styles.swatch, { backgroundColor: c }]} />
           ))}
           <ThemedText type="caption" style={styles.legendLabel}>

@@ -91,22 +91,64 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   return body.data;
 }
 
+/**
+ * The signed-in student's profile, cached in module scope.
+ *
+ * Almost every screen needs something off `/me` — the gate needs the onboarding
+ * state, the content screens need `standardId` — so without this, opening four
+ * screens costs four identical round trips and a normal browse walks straight
+ * into the API's rate limit. Every endpoint that can change the profile clears
+ * the cache below, so nothing has to remember to refresh it.
+ */
+const PROFILE_TTL_MS = 60_000;
+let profileCache: { at: number; value: StudentProfile } | null = null;
+let profileInFlight: Promise<StudentProfile> | null = null;
+
+/** Drops the cached profile. Call after anything that mutates it. */
+export function invalidateProfile(): void {
+  profileCache = null;
+}
+
+function fetchProfile(opts?: RequestOptions & { force?: boolean }): Promise<StudentProfile> {
+  const { force, ...rest } = opts ?? {};
+  if (force) invalidateProfile();
+  if (profileCache && Date.now() - profileCache.at < PROFILE_TTL_MS) {
+    return Promise.resolve(profileCache.value);
+  }
+  // Concurrent screens share one request. The caller's `signal` is deliberately
+  // not forwarded: the first caller to unmount would otherwise abort the fetch
+  // out from under everyone waiting on it.
+  if (!profileInFlight) {
+    const { signal: _ignored, ...safe } = rest;
+    profileInFlight = request<StudentProfile>('/api/student/me', safe)
+      .then((value) => {
+        profileCache = { at: Date.now(), value };
+        return value;
+      })
+      .finally(() => {
+        profileInFlight = null;
+      });
+  }
+  return profileInFlight;
+}
+
 export const api = {
-  getMe: (opts?: RequestOptions) => request<StudentProfile>('/api/student/me', opts),
+  /** Cached for `PROFILE_TTL_MS`; pass `{ force: true }` for a pull-to-refresh. */
+  getMe: (opts?: RequestOptions & { force?: boolean }) => fetchProfile(opts),
 
   setMyStandard: (standardId: string, opts?: RequestOptions) =>
     request<{ standardId: string; standard: Standard }>('/api/student/me/standard', {
       ...opts,
       method: 'POST',
       body: JSON.stringify({ standardId }),
-    }),
+    }).finally(invalidateProfile),
 
   saveOnboarding: (payload: OnboardingInput, opts?: RequestOptions) =>
     request<StudentProfile>('/api/student/me/onboarding', {
       ...opts,
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    }).finally(invalidateProfile),
 
   sendParentOtp: (opts?: RequestOptions) =>
     request<{ sentTo: string; devCode?: string }>('/api/student/me/parent/otp/send', {
@@ -119,21 +161,21 @@ export const api = {
       ...opts,
       method: 'POST',
       body: JSON.stringify({ code }),
-    }),
+    }).finally(invalidateProfile),
 
   updateStudentDetails: (payload: StudentDetailsInput, opts?: RequestOptions) =>
     request<StudentProfile>('/api/student/me/profile', {
       ...opts,
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    }).finally(invalidateProfile),
 
   updateParentDetails: (payload: ParentDetailsInput, opts?: RequestOptions) =>
     request<StudentProfile>('/api/student/me/parent', {
       ...opts,
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    }).finally(invalidateProfile),
 
   listStandards: (opts?: RequestOptions) => request<{ items: Standard[] }>('/api/student/standards', opts),
 

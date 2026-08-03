@@ -53,28 +53,28 @@ export function ThemedText({
 const styles = StyleSheet.create({
   default: {
     fontSize: FontSizes.body,
-    lineHeight: 24,
+    lineHeight: 22,
     fontFamily: Fonts.regular,
   },
   defaultSemiBold: {
     fontSize: FontSizes.body,
-    lineHeight: 24,
+    lineHeight: 22,
     fontFamily: Fonts.semibold,
   },
   title: {
     fontSize: FontSizes.title,
-    // lineHeight must exceed fontSize (32) so descenders aren't clipped.
-    lineHeight: 40,
+    // lineHeight must exceed fontSize so descenders aren't clipped.
+    lineHeight: 34,
     fontFamily: Fonts.bold,
   },
   display: {
     fontSize: FontSizes.display,
-    lineHeight: 36,
+    lineHeight: 30,
     fontFamily: Fonts.bold,
   },
   subtitle: {
     fontSize: FontSizes.subtitle,
-    lineHeight: 28,
+    lineHeight: 26,
     fontFamily: Fonts.semibold,
   },
   caption: {
@@ -85,12 +85,12 @@ const styles = StyleSheet.create({
   },
   small: {
     fontSize: FontSizes.small,
-    lineHeight: 18,
+    lineHeight: 20,
     fontFamily: Fonts.regular,
   },
   link: {
     fontSize: FontSizes.body,
-    lineHeight: 24,
+    lineHeight: 22,
     fontFamily: Fonts.semibold,
   },
 });

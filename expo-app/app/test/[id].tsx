@@ -1,18 +1,18 @@
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { ErrorView } from '@/components/ui/error-view';
 import { Icon } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
+import { Panel } from '@/components/ui/panel';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
+import { accentFor, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
@@ -29,6 +29,7 @@ function alpha(hex: string, a: number): string {
 export default function TestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tint = useThemeColor({}, 'tint');
+  const text = useThemeColor({}, 'text');
   const icon = useThemeColor({}, 'icon');
   const danger = useThemeColor({}, 'danger');
   const success = useThemeColor({}, 'success');
@@ -106,8 +107,22 @@ export default function TestScreen() {
       }
       ListHeaderComponent={
         <View>
+          <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={styles.back}>
+              <Icon name="arrow-left" size={22} color={text} strokeWidth={2.2} />
+            </Pressable>
+            <Text style={[styles.screenTitle, { color: accentFor(test.id).solid }]} numberOfLines={2}>
+              {test.title}
+            </Text>
+            <View style={styles.back} />
+          </View>
+
           <View style={styles.header}>
-            <ThemedText type="title">{test.title}</ThemedText>
             {!result ? (
               <>
                 <ThemedText style={styles.meta}>
@@ -120,10 +135,14 @@ export default function TestScreen() {
 
           {result ? (
             <Appear>
-              <Card
-                background={alpha(passed ? success : danger, 0.1)}
-                elevated={false}
-                style={styles.scoreCard}>
+              <View
+                style={[
+                  styles.scoreCard,
+                  {
+                    backgroundColor: alpha(passed ? success : danger, 0.1),
+                    borderColor: alpha(passed ? success : danger, 0.35),
+                  },
+                ]}>
                 <View style={styles.scoreRow}>
                   <View style={[styles.scoreIcon, { backgroundColor: passed ? success : danger }]}>
                     <Icon name={passed ? 'check' : 'x'} size={26} color="#ffffff" strokeWidth={3} />
@@ -143,7 +162,7 @@ export default function TestScreen() {
                   trackColor={alpha(passed ? success : danger, 0.18)}
                   style={styles.progress}
                 />
-              </Card>
+              </View>
             </Appear>
           ) : null}
         </View>
@@ -186,7 +205,7 @@ function QuestionCard({ question, index, selectedId, result, onSelect, colors }:
   const graded = !!result;
 
   return (
-    <Card>
+    <Panel style={styles.questionPanel}>
       <ThemedText type="defaultSemiBold" style={styles.questionText}>
         {index + 1}. {question.question}
       </ThemedText>
@@ -254,16 +273,45 @@ function QuestionCard({ question, index, selectedId, result, onSelect, colors }:
           <ThemedText style={styles.explanation}>{r.explanation}</ThemedText>
         </Appear>
       ) : null}
-    </Card>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, flexGrow: 1 },
-  header: { marginBottom: Spacing.md, gap: Spacing.sm },
-  meta: { opacity: 0.6, fontSize: 13 },
+  content: { paddingHorizontal: Spacing.lg, flexGrow: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingBottom: Spacing.md,
+  },
+  back: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: -Spacing.md,
+  },
+  screenTitle: {
+    flex: 1,
+    fontSize: FontSizes.subtitle,
+    lineHeight: 26,
+    fontFamily: Fonts.bold,
+    textAlign: 'center',
+  },
+  header: { marginBottom: Spacing.lg, gap: Spacing.sm },
+  meta: { opacity: 0.6, fontSize: FontSizes.caption },
   progress: { marginTop: Spacing.xs },
-  scoreCard: { marginBottom: Spacing.lg, gap: Spacing.md },
+  questionPanel: { marginBottom: Spacing.lg },
+  scoreCard: {
+    marginBottom: Spacing.lg,
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.fieldBorder,
+    // Android clips borderRadius only with an explicit overflow.
+    overflow: 'hidden',
+  },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   scoreIcon: {
     width: 52,
@@ -294,7 +342,14 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: Radius.md,
   },
-  explanationLabel: { fontWeight: '600', marginBottom: Spacing.xs, fontSize: 13, opacity: 0.8 },
-  explanation: { opacity: 0.8, fontSize: 14, lineHeight: 20 },
+  // Poppins needs the family per weight — `fontWeight` renders the wrong face
+  // on Android (see DESIGN_SYSTEM §4).
+  explanationLabel: {
+    fontFamily: Fonts.semibold,
+    marginBottom: Spacing.xs,
+    fontSize: FontSizes.caption,
+    opacity: 0.8,
+  },
+  explanation: { opacity: 0.8, fontSize: FontSizes.small, lineHeight: 20 },
   actionBtn: { marginTop: Spacing.sm },
 });

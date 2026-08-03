@@ -2,43 +2,70 @@
  * Design tokens for the app: colors (light/dark), spacing, radii, type scale,
  * fonts, shadows and a colourful accent palette.
  * Consumed by the ui primitives so visuals stay consistent across screens.
+ *
+ * Every value in the `light` scheme below is sampled directly from the Figma
+ * mockups (`Android Medium 29–39`). See `docs/DESIGN_SYSTEM.md` for the spec
+ * and the measurements behind the sizing tokens.
  */
 
 import type { TextStyle, ViewStyle } from 'react-native';
 
 /**
- * Brand accent. The cobalt blue from the app logo, used as the primary action
- * colour. White foreground has strong contrast on this hue (≈7:1); dark mode
- * uses a lighter tint so it stays legible on dark surfaces.
+ * Brand accent. The deep plum purple from the mockups, used for headings, the
+ * primary action and the active step. White foreground clears 12:1 on it, so
+ * it is safe for button labels; dark mode uses a light tint of the same hue
+ * so it stays legible on dark surfaces.
  */
-const brand = '#0140ED';
-const brandLight = '#0140ED';
-const brandDark = '#5b8cff';
+const brand = '#491b6d';
+const brandLight = '#491b6d';
+const brandDark = '#c9a7e6';
 
-/** Deep indigo used for the immersive detail screens (navy in both themes). */
-const navy = '#1b2a6b';
+/** Tint of the brand used for the *inactive* step pill. */
+const brandMuted = '#c8bbd3';
+
+/** Deep navy of the celebration / "Welcome Aboard" screen. */
+const navy = '#142851';
+
+/**
+ * The intro carousel's fixed brand surface, sampled off `Android Medium 24/40`.
+ * The screen is a full-bleed vertical gradient from a warm mauve at the top to
+ * the brand plum at the bottom, and it looks identical in both schemes — like
+ * `navy`, it is an immersive branded surface, not a themed one.
+ */
+const intro = {
+  /** Top of the gradient (flat for the first ~13% of the height). */
+  introTop: '#c993a3',
+  /** Bottom of the gradient — the brand plum itself. */
+  introBottom: brand,
+  /** Yellow headline sitting on the gradient. */
+  introTitle: '#e5ec1f',
+  /** Violet fill of the circular "next" button. */
+  introAccent: '#8b00ff',
+  /** Foreground (body copy, dots) on the gradient. */
+  onIntro: '#ffffff',
+} as const;
 
 const tintColorLight = brandLight;
 const tintColorDark = brandDark;
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: '#000000',
+    background: '#ffffff',
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: '#7b809a',
+    tabIconDefault: '#7b809a',
     tabIconSelected: tintColorLight,
     // Semantic
     success: '#16a34a',
-    danger: '#dc2626',
+    danger: '#ff4141',
     warning: '#d97706',
-    border: '#687076',
-    muted: '#687076',
+    border: '#e2e8f0',
+    muted: '#7b809a',
     card: '#ffffff',
-    /** Muted surface for search fields, chips and inset panels. */
-    surface: '#f1f3f6',
-    /** Immersive deep-indigo background (navy detail screens). */
+    /** Muted surface for search fields, social buttons and inset panels. */
+    surface: '#f4f7fa',
+    /** Immersive deep-navy background (celebration screen). */
     navy,
     /** Foreground to place on the navy surface. */
     onNavy: '#ffffff',
@@ -46,36 +73,87 @@ export const Colors = {
     /** Foreground color to place on top of the `tint` brand color. */
     onTint: '#ffffff',
     /** Shadow colour for elevated surfaces. */
-    shadow: '#101828',
+    shadow: '#491b6d',
+
+    // — Form-field roles (the dominant pattern in this design) —
+    /** Fill of a text field / select. White, not a grey surface. */
+    field: '#ffffff',
+    /** 1px hairline around a resting field. */
+    fieldBorder: '#e2e8f0',
+    /** Placeholder + helper text inside and under fields. */
+    placeholder: '#7b809a',
+    /** Field label sitting above the control. */
+    label: '#000000',
+    /** Inactive pill in the step indicator. */
+    stepInactive: brandMuted,
+    /** Pale red wash behind the alert-dialog icon. */
+    dangerSoft: '#fef6f4',
+    /** Warm cream backing the onboarding hero illustration. */
+    heroWash: '#fff3e8',
+
+    // — App-shell surfaces (home) —
+    /** Pale lavender fill of the search field. */
+    searchField: '#f4e6ff',
+    /** Continue-learning card: mint wash and its hairline. */
+    mint: '#ecf9f1',
+    mintEdge: '#cfe8db',
+    /** Subjects-credits card: cream wash and its hairline. */
+    cream: '#fcfff3',
+    creamEdge: '#e8eed3',
+    /** Teal banner behind the "magical adventure" hero, top and bottom. */
+    banner: '#b1d4d1',
+    bannerAlt: '#c8e6e3',
+    ...intro,
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
+    text: '#f1ecf5',
+    background: '#15111a',
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    icon: '#a79bb3',
+    tabIconDefault: '#a79bb3',
     tabIconSelected: tintColorDark,
     // Semantic
     success: '#22c55e',
-    danger: '#f87171',
+    danger: '#ff7b7b',
     warning: '#fbbf24',
-    border: '#9BA1A6',
-    muted: '#9BA1A6',
-    card: '#1c1f21',
-    surface: '#26292e',
+    border: '#3a3145',
+    muted: '#a79bb3',
+    card: '#1e1826',
+    surface: '#251d2e',
     navy,
     onNavy: '#ffffff',
     link: brandDark,
     /** Foreground color to place on top of the `tint` brand color. */
-    onTint: '#0b1220',
+    onTint: '#2a0f42',
     shadow: '#000000',
+
+    field: '#1e1826',
+    fieldBorder: '#3a3145',
+    placeholder: '#a79bb3',
+    label: '#f1ecf5',
+    stepInactive: '#4a3d57',
+    dangerSoft: '#2e1a1c',
+    heroWash: '#241a2e',
+
+    // — App-shell surfaces (home) — deep equivalents of the light washes.
+    searchField: '#2a2233',
+    mint: '#16241d',
+    mintEdge: '#274036',
+    cream: '#22231a',
+    creamEdge: '#3a3c2b',
+    banner: '#1b2b2a',
+    bannerAlt: '#233735',
+    ...intro,
   },
 };
 
 export type ColorName = keyof typeof Colors.light;
 export type ColorScheme = keyof typeof Colors;
 
-/** 4-based spacing scale. */
+/**
+ * 4-based spacing scale. `screen` is the horizontal page gutter measured off
+ * the mockups (fields start 20pt from the frame edge on a 360pt frame).
+ */
 export const Spacing = {
   xs: 4,
   sm: 8,
@@ -83,9 +161,15 @@ export const Spacing = {
   lg: 16,
   xl: 24,
   xxl: 32,
+  /** Horizontal page gutter. */
+  screen: 20,
 } as const;
 
-/** Corner radii. `pill` fully rounds height-bounded elements. */
+/**
+ * Corner radii. This design is squarer than the previous one: fields and
+ * buttons use `sm` (8), not a pill. `pill` fully rounds height-bounded
+ * elements and is reserved for chips and the step indicator.
+ */
 export const Radius = {
   sm: 8,
   md: 12,
@@ -98,11 +182,11 @@ export const Radius = {
 /** Type scale. */
 export const FontSizes = {
   caption: 12,
-  small: 13,
-  body: 16,
-  subtitle: 20,
-  display: 28,
-  title: 32,
+  small: 14,
+  body: 15,
+  subtitle: 18,
+  display: 22,
+  title: 26,
 } as const;
 
 export const FontWeights = {
@@ -119,6 +203,9 @@ export const FontWeights = {
  */
 export const Fonts = {
   regular: 'Poppins_400Regular',
+  /** Real italic face — `fontStyle: 'italic'` on a non-italic Poppins is
+   *  synthesised on iOS and ignored on Android. */
+  italic: 'Poppins_400Regular_Italic',
   medium: 'Poppins_500Medium',
   semibold: 'Poppins_600SemiBold',
   bold: 'Poppins_700Bold',
@@ -127,12 +214,40 @@ export const Fonts = {
 /** Minimum accessible touch-target size (pt). */
 export const MIN_TOUCH_TARGET = 44;
 
+/**
+ * Control geometry.
+ *
+ * The mockups draw fields at ~31pt and the primary button at 44pt on a 360pt
+ * frame. 31pt is below the 44pt accessible touch-target floor, so `field` is
+ * scaled up to 48 and `button` to 52 to keep the same visual ordering (button
+ * reads heavier than a field) while both clear the minimum. Everything else —
+ * border width, radius, gutters, label treatment — is 1:1 with the mockup.
+ */
+export const Sizes = {
+  /** Height of a text field, select or date field. */
+  field: 48,
+  /** Height of the primary call-to-action. */
+  button: 52,
+  /** Hairline around a resting field. */
+  fieldBorder: 1,
+  /** Border of a focused field (thickens rather than shifting layout). */
+  fieldBorderFocus: 1.5,
+  /** A single OTP entry box. */
+  otpBox: 52,
+  /** Step-indicator pill. */
+  stepPill: { width: 28, height: 5 },
+} as const;
+
 export const Brand = brand;
 
-/** Soft, layered shadows for elevated surfaces (iOS shadow + Android elevation). */
+/**
+ * Soft, layered shadows for elevated surfaces (iOS shadow + Android elevation).
+ * This design is largely flat — fields and buttons carry no shadow; `card` is
+ * for genuinely raised surfaces and `floating` for dialogs.
+ */
 export const Shadows = {
   card: {
-    shadowColor: '#101828',
+    shadowColor: '#491b6d',
     shadowOpacity: 0.08,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },

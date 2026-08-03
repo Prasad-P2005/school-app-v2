@@ -1,0 +1,554 @@
+# Design System
+
+Extracted pixel-by-pixel from the Figma mockups `Android Medium 29–39.png` (360pt-wide
+frames). Every value in `Colors.light` and `Sizes` is sampled or measured off those
+frames — nothing here is invented.
+
+**Source of truth is `constants/theme.ts`.** This document explains the tokens; it does
+not redefine them. If a value here and a value there disagree, the file wins and this
+doc is stale.
+
+| Frame | Screen |
+|---|---|
+| 24 | Intro carousel — slide 1 ("Visual Learning Made Simple") |
+| 40 | Intro carousel — slide 2 ("Learn Better With Animations") |
+| 29 | Parent Details (step 2 of sign-up) |
+| 33 | Welcome Aboard (celebration, after OTP) |
+| 195 / 197 | Home — returning student / first-time student |
+| 196 | Subjects (View All) |
+| 200 | Subject — units list |
+| 201 / 202 | Topic — explanation / video |
+| 30 | Create Account — student data entry (step 1) |
+| 31 / 32 | OTP Verification — empty / filled |
+| 35 | Log In |
+| 36 / 37 | Log In with inline error |
+| 39 | Error dialog over Log In |
+
+---
+
+## 1. Colour
+
+All light-mode values are sampled directly from the mockups. Read them through
+`useThemeColor` — never hardcode a hex in a screen or component.
+
+| Token (`Colors.light.*`) | Hex | Role / where it appears |
+|---|---|---|
+| `tint` | `#491b6d` | Brand plum. Screen titles, primary button fill, active step pill, links, the "Log In" / "Sign Up" text links |
+| `stepInactive` | `#c8bbd3` | Inactive step pill (muted brand) |
+| `onTint` | `#ffffff` | Label placed on top of `tint` |
+| `background` | `#ffffff` | 75–92% of every screen |
+| `text` | `#000000` | Field labels (bold), screen subtitles |
+| `label` | `#000000` | Field label above a control |
+| `muted` / `placeholder` / `icon` | `#7b809a` | Field placeholders, "Didn't receive OTP code?", "Or continue with", "Already have an account?" |
+| `fieldBorder` / `border` | `#e2e8f0` | 1px hairline on every text field, select and OTP box |
+| `field` | `#ffffff` | Field fill — fields are **white**, not a grey surface |
+| `surface` | `#f4f7fa` | Google / social sign-in button fill |
+| `danger` | `#ff4141` | Inline validation text, alert-dialog glyph |
+| `dangerSoft` | `#fef6f4` | Pale wash behind the alert-dialog icon |
+| `heroWash` | `#fff3e8` | Cream wash for a hero band. Currently unpainted — the hero art ships with its own background (§6.8) |
+| `navy` | `#142851` | Welcome Aboard background |
+| `onNavy` | `#ffffff` | Foreground on `navy` |
+| `link` | `#491b6d` | Text links (same hue as `tint`; separate token so links can diverge later) |
+| `card` | `#ffffff` | Raised surfaces, dialogs |
+| `shadow` | `#491b6d` | Shadow colour (light mode tints shadows plum) |
+| `introTop` | `#c993a3` | Top of the intro-carousel gradient |
+| `introBottom` | `#491b6d` | Bottom of the intro gradient — the brand plum itself |
+| `introTitle` | `#e5ec1f` | Yellow headline on the intro gradient |
+| `introAccent` | `#8b00ff` | Fill of the circular "next" button |
+| `onIntro` | `#ffffff` | Body copy and page dots on the intro gradient |
+
+Cloud layers on the celebration screen stack `#1d335a` → `#31508c` → `#4a78bf` bottom-up
+over `navy`. These are illustration-local; they are not tokens and belong in that
+component only.
+
+**One sampling that does not have its own token:** the resting OTP box border measures
+`#e1e1e1`, a hair off `fieldBorder` (`#e2e8f0`). Use `fieldBorder`. Do not add a token
+for a difference no one can see.
+
+---
+
+## 2. Spacing
+
+`Spacing` is a 4-based scale plus one measured value.
+
+| Token | Value | Use |
+|---|---|---|
+| `xs` | 4 | Field → error text |
+| `sm` | 8 | Label → control |
+| `md` | 12 | Gap between the two columns of a two-up row |
+| `lg` | 16 | Horizontal padding inside a field / button; icon inset |
+| `xl` | 24 | Between field groups; subtitle → step indicator |
+| `xxl` | 32 | Section breaks |
+| `screen` | **20** | Horizontal page gutter — measured: fields span x=21→339 on a 360pt frame |
+
+Content width on the reference frame is therefore **320pt** (360 − 2×20). Two-up rows
+give each column **154pt** (320 − 12 gap, halved).
+
+### Which gap to reach for
+
+There are two gutters, because the mockups draw two. Forms inset 20; the signed-in app
+insets 16. Everything else below is one scale, applied the same way on every screen — if
+a value here doesn't fit, the answer is a different token, never a literal.
+
+| Situation | Token |
+|---|---|
+| Page gutter — onboarding, auth, anything form-shaped | `screen` (20) |
+| Page gutter — the signed-in app shell (home, subjects, subject, chapter, topic, analytics, profile) | `lg` (16) |
+| Between sections of a screen | `xl` (24) |
+| Between sibling cards in a list | `lg` (16) |
+| Padding inside a card or panel | `lg` (16) |
+| Between rows/columns inside one card | `md` (12) |
+| Label → its control, glyph → its text | `sm` (8) |
+| Control → its error line, tight pairs | `xs` (4) |
+| Section break inside long content | `xxl` (32) |
+
+A card whose rows carry their own dividers drops the panel's horizontal padding
+(`<Panel flush>`) so the dividers reach the edges — but the panel's **heading keeps its
+inset**, because a title flush against the border reads as a bug.
+
+---
+
+## 3. Radius
+
+This design is squarer than what preceded it. Fields and buttons are `sm` (8) — **not**
+pills.
+
+| Token | Value | Use |
+|---|---|---|
+| `sm` | 8 | Text fields, selects, date fields, primary button, social button |
+| `md` | 12 | OTP entry box |
+| `lg` | 16 | Alert dialog card |
+| `xl` | 20 | Large content cards |
+| `xxl` | 28 | Top-left corner of the content sheet under a hero header |
+| `pill` | 999 | Step-indicator pills, segmented choice chips — height-bounded elements only |
+
+---
+
+## 4. Typography
+
+Poppins, loaded via `@expo-google-fonts/poppins` in the root layout. Android needs the
+exact family name per weight, so text primitives set `fontFamily` from `Fonts` — **never
+`fontWeight`**.
+
+| `Fonts.*` | Family |
+|---|---|
+| `regular` | `Poppins_400Regular` |
+| `medium` | `Poppins_500Medium` |
+| `semibold` | `Poppins_600SemiBold` |
+| `bold` | `Poppins_700Bold` |
+
+| `FontSizes.*` | Value |
+|---|---|
+| `caption` | 12 |
+| `small` | 14 |
+| `body` | 15 |
+| `subtitle` | 18 |
+| `display` | 22 |
+| `title` | 26 |
+
+### Text roles as measured
+
+| Role | Size token | Weight | Colour | Alignment |
+|---|---|---|---|---|
+| Screen title | `display` (22) | `bold` | `tint` | centred |
+| Screen subtitle | `body` (15) | `regular` | `text` | centred, directly under the title |
+| Field label | `small` (14) | `bold` | `label` | left, 8pt above its control |
+| Field text / value | `body` (15) | `regular` | `text` | left |
+| Placeholder | `body` (15) | `regular` | `placeholder` | left |
+| Field error | `small` (14) | `regular` | `danger` | left, 4pt below the control |
+| Form-level inline error | `caption` (12) | `regular` | `danger` | centred, under the subtitle |
+| Primary button label | `body` (15) | `semibold` | `onTint` | centred |
+| Helper / secondary ("Didn't receive OTP code?", "Or continue with") | `small` (14) | `regular` | `muted` | centred |
+| Text link ("Sign Up", "Log In") | `small` (14) | `semibold` | `link` | inline |
+| Dialog title | `body` (15) | `bold` | `text` | centred |
+| Dialog body | `small` (14) | `regular` | `muted` | centred |
+
+> **Naming trap:** the *screen subtitle* is 15pt and maps to `FontSizes.body`.
+> `FontSizes.subtitle` is 18 and is **not** the screen subtitle. Don't wire them by name.
+
+---
+
+## 5. Control geometry and the sizing deviation
+
+### Measured off the mockup (360pt frame)
+
+| Element | Measurement |
+|---|---|
+| Page gutter | 20pt each side (fields x=21→339) |
+| Field | border top y=222, bottom y=250 → **~31pt tall**, 1px border, radius ~8 |
+| Primary button | y=726→770 → **44pt tall**, radius ~8, full width within the gutter |
+| Field label | glyphs y=193→204 → ~14pt bold, sits 8pt above its control |
+| Field → next field's label | 24pt |
+| Step pill | 28 × 5, 2pt gap, centred, fully rounded |
+| Screen title | ~22pt bold, `#491b6d`, centred |
+| Screen subtitle | ~15pt regular, `#000000`, centred, directly under the title |
+| OTP box | 5 boxes, square ~52pt, radius ~12, evenly spread across the gutter |
+
+### What we ship — a deliberate, documented deviation
+
+The mockup's 31pt field is **below the 44pt accessible touch-target floor**
+(`MIN_TOUCH_TARGET`). Shipping it as drawn would produce a form that fails accessibility
+review and is genuinely hard to tap. So the implementation scales the two interactive
+heights up, and only those:
+
+| Element | Mockup | Shipped (`Sizes.*`) | Why |
+|---|---|---|---|
+| Field / select / date | ~31 | **`field` = 48** | Clears the 44pt floor with room for the border |
+| Primary button | 44 | **`button` = 52** | Scaled in step so the button still reads visually heavier than a field |
+| OTP box | ~52 | `otpBox` = 52 | 1:1 — already clears the floor |
+| Field border | 1 | `fieldBorder` = 1 | 1:1 |
+| Focused field border | — | `fieldBorderFocus` = 1.5 | Thickens in place so focus never shifts layout |
+| Step pill | 28×5 | `stepPill` = `{width:28, height:5}` | 1:1 |
+
+**Everything else is 1:1 with the mockup** — border width, radii, gutters, label
+treatment, vertical gaps, type sizes, colours. The height scale is the only departure,
+it preserves the design's visual ordering, and it is not open for silent re-litigation:
+if you need a shorter control, raise it as a design change, don't hardcode a height.
+
+Related tokens: `MIN_TOUCH_TARGET` = 44 (any tappable element must meet this, padding
+counts), `Shadows.card` (genuinely raised surfaces), `Shadows.floating` (dialogs).
+Fields and buttons carry **no shadow** — this design is flat.
+
+---
+
+## 6. Component anatomy
+
+### 6.1 Field (text input)
+
+| Part | Spec |
+|---|---|
+| Label | `FontSizes.small` (14) `Fonts.bold`, `label` colour, `Spacing.sm` (8) above the control |
+| Control | `Sizes.field` (48) tall, `field` fill, 1px `fieldBorder`, `Radius.sm` (8), `Spacing.lg` (16) horizontal padding |
+| Value / placeholder | `FontSizes.body` (15) `Fonts.regular`; placeholder in `placeholder` colour |
+| Error | `FontSizes.small` (14), `danger`, `Spacing.xs` (4) below the control |
+
+States:
+
+| State | Border |
+|---|---|
+| Resting | 1pt `fieldBorder` |
+| Focused | `Sizes.fieldBorderFocus` (1.5pt) `tint` |
+| Error | `danger` (keeps the resting 1pt width) |
+| Disabled | resting border, 50% opacity |
+
+### 6.2 Select / dropdown
+
+Identical to Field, plus a `chevron-down` glyph inset `Spacing.lg` (16) from the right
+edge in `placeholder` colour. Tapping opens a **bottom sheet** of options; the selected
+row is `tint`. Never a native picker inline in the form.
+
+### 6.3 Date field
+
+Identical to Select but with a `calendar` glyph. Opens the **native** date picker.
+
+### 6.4 Segmented choice (Boy / Girl)
+
+A row of pill chips.
+
+| Part | Spec |
+|---|---|
+| Chip | height 34, `Radius.pill`, `Spacing.lg` (16) horizontal padding |
+| Selected | `tint` fill, `onTint` label |
+| Unselected | transparent fill, 1px `fieldBorder`, `text` label |
+
+Chips are shorter than 44pt: give each an invisible hit-slop so the tap target reaches
+`MIN_TOUCH_TARGET`.
+
+### 6.5 Primary button
+
+| Property | Value |
+|---|---|
+| Height | `Sizes.button` (52) |
+| Width | full width within the `Spacing.screen` gutter |
+| Fill | `tint` |
+| Label | `FontSizes.body` (15) `Fonts.semibold`, `onTint` |
+| Radius | `Radius.sm` (8) |
+| Loading | spinner replaces the label; height and width do not change |
+| Disabled | 50% opacity, no colour swap |
+
+### 6.6 Social button
+
+Same geometry as the primary button. `surface` (`#f4f7fa`) fill, `text` label, brand
+logo leading the label. No border.
+
+### 6.7 Step indicator
+
+N pills of `Sizes.stepPill` (28×5), 2pt gap, `Radius.pill`, centred as a group.
+Active = `tint`, inactive = `stepInactive`. Sits `Spacing.xl` (24) below the subtitle.
+The 2pt gap is below the spacing scale's floor — it is a literal, not a token.
+
+### 6.8 Hero header
+
+Full-bleed illustration spanning the frame width. **The content sheet's rounded corner
+is part of the artwork** — the exported PNGs carry it as transparency (top-left on the
+onboarding hero, top-right on the OTP hero), so the band is drawn straight onto the page
+background with no clip, no radius and no `heroWash` behind it. A fill behind the image
+would show through the cut-out and defeat it.
+
+`ScreenHeader` sizes the band from the asset's intrinsic aspect ratio rather than a fixed
+height: the corner is baked into the art, so cropping or stretching it distorts the sheet
+edge. At 360pt wide the onboarding hero lands at ~198pt and the OTP hero at ~216pt.
+
+### 6.9 Alert dialog
+
+Centred card over a scrim.
+
+| Part | Spec |
+|---|---|
+| Card | `card` fill, `Radius.lg` (16), `Shadows.floating` |
+| Icon well | circular `dangerSoft` (`#fef6f4`) wash behind a `danger` alert glyph |
+| Title | `FontSizes.body` (15) `Fonts.bold`, `text`, centred |
+| Body | `FontSizes.small` (14) `Fonts.regular`, `muted`, centred |
+| Action | full-width primary button |
+
+### 6.10 Inline form error
+
+`FontSizes.caption` (12), `danger`, centred, directly under the screen subtitle. Used on
+Log In (frames 36/37) for credential failures — i.e. errors that belong to the form, not
+to one field. Per-field problems use the Field error slot instead.
+
+### 6.11 OTP entry
+
+Square boxes of `Radius.md` (12), 1px `fieldBorder` at rest, `Spacing.sm` (8) apart
+across the content width. A filled box shows `FontSizes.display`-scale digits in `text`;
+the box holding the caret borders `tint` at `Sizes.fieldBorderFocus`.
+
+**The mockup draws five 52pt boxes; we ship six.** The backend issues a six-digit code,
+so `components/ui/otp-input.tsx` takes the length as a prop and lets the boxes flex —
+six across a 320pt gutter land at ~47pt each, with `Sizes.otpBox` (52) capping the
+height so a wide screen can't inflate them. Change the box count only by changing the
+code length; don't hardcode five.
+
+One hidden `TextInput` sits behind the whole row rather than one input per box, so
+paste, backspace and SMS autofill keep working.
+
+### 6.12 Celebration screen (frame 33)
+
+Shown once, after OTP verification, before the dashboard. Like the intro, it is an
+immersive branded surface: `navy` background, `onNavy` copy, identical in both schemes.
+
+| Part | Spec |
+|---|---|
+| Background | `navy` (`#142851`) |
+| Sky | `celebration-sky.svg` (fireworks, stars, confetti) pinned to the top, width of the frame |
+| Haze | `celebration-haze.png` at 10% opacity — the faint cloud arcs behind everything |
+| Cloud banks | `celebration-clouds-blue.svg` then `celebration-cloud-white.svg`, both anchored to the bottom edge |
+| Title | `FontSizes.display` (22) `Fonts.bold`, `onNavy`, centred |
+| Body | `FontSizes.body` (15) `Fonts.regular`, `onNavy`, centred, 230pt column |
+| CTA | Full-width `Button variant="light"` sitting `147/360 × width` above the bottom edge, so it always clears the width-scaled clouds |
+
+**Motion.** The sky fades and scales in; both cloud banks rise from below the edge,
+staggered; then everything loops — the banks pan in opposite directions (32s and 24s),
+the haze drifts slower still (38s), and the sky bobs a few pixels (6s). The parallax is
+the point: the layers must never share a speed or direction, or the panorama reads as one
+sliding picture. Copy and CTA arrive at 700–960ms, after the scene has settled.
+
+Each cloud layer is drawn wider than the screen (`BLUE_OVERSCAN` 1.2×, `WHITE_OVERSCAN`
+1.95×) and pans only within that overhang, so no edge is ever exposed. Motion is
+imperative (shared values + `withTiming`) per `AGENTS.md`, and "reduce motion" parks
+every layer mid-travel with no loops.
+
+**SVG pipeline.** `.svg` files import as React components via
+`react-native-svg-transformer` (see `metro.config.js` and `types/svg.d.ts`). The clouds
+must stay vector — they scale and pan, and a raster bank softens visibly. Metro caches
+transformer config: restart with `--clear` after touching `metro.config.js`.
+
+### 6.13 Intro carousel (frames 24 / 40)
+
+The pre-auth intro is an immersive branded surface, not a themed one — it looks
+identical in light and dark, like the navy celebration screen.
+
+| Part | Spec |
+|---|---|
+| Background | Full-bleed vertical gradient: `introTop` held flat to 13% of the height, then a ramp to `introBottom` at 95% |
+| Illustration | Transparent PNG, `contain`, full content width, occupying the top ~55% |
+| Headline | `FontSizes.display` (22) `Fonts.bold`, `introTitle`, centred, line breaks authored in the copy |
+| Body | `FontSizes.body` (15) `Fonts.regular`, `onIntro`, centred, 24 line-height |
+| Copy column | 280pt wide, centred — narrower than the gutter so the copy wraps as drawn |
+| Gutter | `Spacing.xxl` (32) for copy and controls; wider than `Spacing.screen` so the illustration reads full-bleed by contrast |
+| Page dots | Height 5, `Radius.pill`, 5pt gap, `onIntro`; active widens 8 → 24 and goes fully opaque, inactive sits at 0.32 |
+| Next button | Circular `Sizes` — 40pt of `introAccent` with a white `arrow-right`; hit-slop takes the target past `MIN_TOUCH_TARGET` |
+| Final CTA | Full-width `Button variant="light"` — white fill, brand-plum label |
+
+The dots + arrow and the final CTA share one 52pt footer slot and cross-fade
+against the scroll offset, so the swap tracks the drag instead of popping when
+it ends.
+
+### 6.14 App shell — home (frames 195 / 197)
+
+The signed-in app opens on a plum band over a white page of cards.
+
+| Part | Spec |
+|---|---|
+| Header band | `tint` fill with `home-header-bg.svg` pinned to its bottom (`xMidYMax slice` — the blobs live in the art's lower half). Avatar 48, "Hi {name}" `subtitle` (18) `bold` in `onTint`, tagline `caption` in `Fonts.italic`, bell 24 |
+| Search | `SearchBar` — `searchField` pill, `MIN_TOUCH_TARGET` tall, inset to 258/360 of the frame as drawn |
+| Continue card | `mint` fill, 1px `mintEdge`, `Radius.lg`; 132×96 thumbnail, subject • chapter in `muted`, topic in `success`, primary Continue button |
+| Banner (no history) | `banner` → `bannerAlt` gradient, blob details, illustration bleeding off the right, three-line headline in `text` / `link` / `tint`, plum pill CTA |
+| Credits strip | `cream` fill, 1px `creamEdge`; one 30×34 hexagon (`HexBadge`) per subject in the subject's accent, value zero-padded to two digits, English and local name under it |
+| Subject tile | `SUBJECT_CARD_HEIGHT` (134), `Radius.lg`, pastel vertical wash, 64pt illustration, `small` `bold` English name, `caption` local name |
+| Section header | `subtitle` (18) `bold` title with an underlined `View All` link in `link` |
+| Tab bar | Flat `card` bar, 1px `border` top edge, icon 24 over a `caption` `semibold` label, active in `tint` with a 28×3 underline |
+
+### 6.15 Subject flow (frames 200 / 201 / 202)
+
+| Screen | Anatomy |
+|---|---|
+| Subject | `ScreenHeader` with the subject name in `text`, hero banner (`Radius.lg`), a units-count pill and an overall-progress meter on `searchField`, then the unit list |
+| Unit card | `card` fill, 1px `border`, `Radius.lg`; 56pt numbered tile, "Unit N" chip, chapter title, contents line, chevron. Five pastel tones cycle by position (`unitTone`) |
+| Unit (chapter) | `ScreenHeader` tinted by the unit's accent with the star badge trailing, then flush `Panel`s for Topics, Tests and Practice |
+| Topic | Back, centred title in the chapter's accent, `UnitStar` on the right; Explanation / Watch video pills when a video exists |
+| Explanation | The Markdown + LaTeX `RichContent` WebView, then the topic's images |
+| Video | 16:9 poster with a `PlayButton`, title in `warning`, description, duration row |
+
+**"Unit" is the design's word for what the API calls a chapter.** There is no level
+between subject and chapter in the data, so a unit *is* a chapter — the card shows the
+chapter's own title so the label never lies about what opens. The star badge takes the
+chapter's `order`.
+
+Two things the design asks for that the API can't answer yet: **per-unit progress** (only
+subject-level coverage exists, so the unit rows show contents instead of a progress bar)
+and **a video description** (the topic has no such field; the video tab uses a fixed
+line). Both are backend gaps, not layout choices.
+
+### 6.16 App shell — Analytics and Profile
+
+Both wear the same shell as home: a `BrandHeader` plum band (same backdrop art) over a
+white page of `Panel`s — flat `card` surfaces with a 1px `border` and no shadow, since
+elevation is reserved for dialogs.
+
+| Screen | Band | Body |
+|---|---|---|
+| Analytics | Title, italic subtitle, four `HexBadge` summary counts on a translucent white fill | One panel per chart, each with a `body` `bold` title and a `caption` `muted` subtitle |
+| Profile | Title, avatar 64 with name and email, standard as a translucent pill that opens the picker | An Account panel of label/value rows and a Manage panel of tappable rows (36pt `surface` glyph tile, label, chevron), then a full-width danger Sign out |
+
+Chart colour comes from `components/ui/charts/palette.ts`, now a five-step plum ramp
+(`BRAND_RAMP`, light → dark) ending on `Brand`, with `rampForPercent` / `rampForShare`
+mapping values onto it. Darker always means more. The old cobalt ramp is gone.
+
+**A number in a hexagon means the same thing everywhere** — credits on home, summary
+counts on analytics. Don't reuse the shape for anything else.
+
+**Subject artwork, local-language names and palettes are not in the API** — `Subject`
+carries only an id, a name and an order. `lib/subject-visuals.ts` maps them by lowercased
+subject name; an unmapped subject gets a stable pastel and shows its initial rather than
+borrowing another subject's illustration. Move this to the backend when subjects can
+carry their own art.
+
+**"Credits" has no field behind it either.** The strip currently shows topics opened per
+subject, from the analytics `coverage`. It is the closest thing the API earns per
+subject — swap the source in `app/(tabs)/index.tsx` once real credits exist.
+
+**One scroller per screen still holds here (§7).** The mockup's subject row peeks a
+fourth card, which would need a horizontal scroller inside the page scroller; the row
+instead fits three across and `View All` opens the full grid (frame 196), which lays its
+cards out with `.map` and a measured cell width rather than a `FlatList`.
+
+---
+
+## 7. Layout rules
+
+- **One scroller per screen.** This codebase has a documented two-scrolls bug — never
+  nest a `ScrollView`, `FlatList` or `WebView` inside another scrollable. If you need a
+  list inside a scrolling screen, render plain views with `.map`. See `AGENTS.md`.
+- **Vertical rhythm inside a form:** `Spacing.xl` (24) between field groups,
+  `Spacing.sm` (8) label → control, `Spacing.xs` (4) control → error.
+- **Primary CTA is pinned to the bottom of the content**, with generous space above it.
+- **Two-up rows** (Gender + DOB, District + Taluka) split the content width with a
+  `Spacing.md` (12) gap — 154pt per column on the reference frame.
+- Horizontal gutter is always `Spacing.screen` (20); nothing but a hero illustration or
+  a full-bleed background goes edge-to-edge.
+
+### Standard screen stack (top to bottom)
+
+| Order | Element | Gap below |
+|---|---|---|
+| 1 | Hero header (optional) | — |
+| 2 | Screen title | tight (subtitle sits directly under) |
+| 3 | Screen subtitle | `Spacing.xl` (24) |
+| 4 | Inline form error (only when present) | `Spacing.xl` (24) |
+| 5 | Step indicator (multi-step flows) | `Spacing.xl` (24) |
+| 6 | Field groups | `Spacing.xl` (24) between groups |
+| 7 | Primary CTA | — |
+| 8 | Social button / footer link row | — |
+
+---
+
+## 8. Dark mode
+
+The mockups are **light-only**. `Colors.dark` is a hue-matched adaptation, not a
+sampling — it was derived so the plum brand survives on dark surfaces.
+
+| Token | Light | Dark | Note |
+|---|---|---|---|
+| `tint` | `#491b6d` | `#c9a7e6` | Light tint of the same hue; `#491b6d` on a dark background fails contrast |
+| `onTint` | `#ffffff` | `#2a0f42` | Inverts — dark plum text on the light tint |
+| `background` | `#ffffff` | `#15111a` | |
+| `field` | `#ffffff` | `#1e1826` | Fields stop being white |
+| `fieldBorder` | `#e2e8f0` | `#3a3145` | |
+| `danger` | `#ff4141` | `#ff7b7b` | Lifted for legibility |
+| `navy` | `#142851` | `#142851` | Unchanged — the celebration screen is dark by design in both schemes |
+| `intro*` / `onIntro` | as sampled | identical | Unchanged — the intro gradient is a fixed brand surface in both schemes |
+
+Consequences for screen code:
+
+- **Read every colour through `useThemeColor`.** A hardcoded `#ffffff` or `#491b6d`
+  silently breaks dark mode and is the single most common regression here.
+- `onTint` flips from white to dark plum. Any component that assumes "text on the brand
+  colour is white" is wrong in dark mode.
+- `Shadows.card` uses a plum shadow colour in light mode; in dark mode `shadow` is
+  `#000000`. Don't inline shadow colours either.
+
+---
+
+## 9. Do / Don't
+
+**Do**
+
+- Reference `Sizes.field` / `Sizes.button` for control heights.
+- Use `Radius.sm` (8) for fields and buttons; `Radius.pill` only for chips and step pills.
+- Keep fields **white** with a 1px `fieldBorder`.
+- Put every tappable element at or above `MIN_TOUCH_TARGET` (44), using hit-slop where
+  the visual is smaller.
+- Set `fontFamily` from `Fonts` for weight.
+- Give every rounded View that shows a background `overflow: 'hidden'` (Android).
+
+**Don't**
+
+- Don't hardcode hexes in screens or components — go through `useThemeColor`.
+- Don't reintroduce pill-shaped buttons or grey `surface`-filled fields; `surface` is for
+  social buttons and inset panels only.
+- Don't use `fontWeight` with Poppins — Android renders the wrong face.
+- Don't shrink a field back to the mockup's 31pt; see §5.
+- Don't nest scrollables (§7).
+- Don't add new colour tokens for values within a shade of an existing one.
+- Don't drop shadows on fields or buttons — this design is flat.
+
+---
+
+## 10. Migration note
+
+The previous system was **cobalt `#0140ED`** with **pill-shaped buttons** and **grey
+`surface`-filled fields**. The current system is **plum `#491b6d`** with **8pt-radius
+buttons** and **white bordered fields**.
+
+Files still carrying hardcoded cobalt or off-token colours, pending follow-up:
+
+| File | What's there | Action |
+|---|---|---|
+| `assets/images/icon.png`, `android-icon-*.png`, `favicon.png` | Stock Expo template art on a pale blue (`#E6F4FE`) — never branded at all | Export the plum squircle + white mark as a launcher icon and re-point `adaptiveIcon.backgroundColor` |
+| `app/(tabs)/index.tsx` | `rgba` navy | Move to the `navy` token |
+
+Done in this pass: `logo.tsx` and `splash-mark.tsx` both draw the squircle from `Brand`,
+and `app.json`'s splash `backgroundColor` (light and dark) is the same plum, so the
+native → JS splash hand-off has no colour flash. Per `AGENTS.md`, an Android build needs
+`npx expo prebuild --clean --platform android` after that colour change.
+
+Deleted in this pass, all superseded and unreferenced: `chip-select` (the relationship
+picker moved to `Select`), `course-card` and `hero-card` (→ `SubjectCard`, `UnitCard`,
+the home banner), `card` (→ `Panel`), `section-header`, `badge` and `icon-button` (their
+jobs are inline in the new headers and panels).
+
+**Parent Details carries one field the mockup doesn't draw: Parent email.** The
+verification code is emailed, so the flow cannot reach the parent without it, and the
+OTP screen's subtitle names an email address where the mockup shows a phone number. Both
+go away together when OTP moves to SMS on the mobile number — not before.

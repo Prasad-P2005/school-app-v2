@@ -1,20 +1,18 @@
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RichContent } from '@/components/rich-content';
-import { ThemedText } from '@/components/themed-text';
-import { Badge } from '@/components/ui/badge';
 import { ErrorView } from '@/components/ui/error-view';
 import { Icon } from '@/components/ui/icon';
-import { IconButton } from '@/components/ui/icon-button';
 import { Loading } from '@/components/ui/loading';
 import { PlayButton } from '@/components/ui/play-button';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { accentFor, Fonts, FontSizes, Radius, Spacing } from '@/constants/theme';
+import { UnitStar } from '@/components/ui/unit-card';
+import { accentFor, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api } from '@/lib/api';
@@ -22,16 +20,41 @@ import { API_BASE_URL } from '@/lib/config';
 import { formatDuration } from '@/lib/format';
 import type { TopicDetail } from '@/lib/types';
 
+interface TopicData {
+  topic: TopicDetail;
+  /** The chapter's position, shown on the star. Null if the lookup failed. */
+  unit: number | null;
+}
+
+type TabKey = 'explanation' | 'video';
+
 export default function TopicDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const background = useThemeColor({}, 'background');
-  const card = useThemeColor({}, 'card');
-  const iconColor = useThemeColor({}, 'icon');
-  const surface = useThemeColor({}, 'surface');
 
-  const fetcher = useCallback((signal: AbortSignal) => api.getTopicDetail(id, { signal }), [id]);
-  const { data: topic, loading, error, refetch } = useApi<TopicDetail>(fetcher, { enabled: !!id });
+  const background = useThemeColor({}, 'background');
+  const text = useThemeColor({}, 'text');
+  const muted = useThemeColor({}, 'muted');
+  const tint = useThemeColor({}, 'tint');
+  const onTint = useThemeColor({}, 'onTint');
+  const surface = useThemeColor({}, 'surface');
+  const searchField = useThemeColor({}, 'searchField');
+  const warning = useThemeColor({}, 'warning');
+
+  const [tab, setTab] = useState<TabKey>('explanation');
+
+  const fetcher = useCallback(
+    async (signal: AbortSignal): Promise<TopicData> => {
+      const topic = await api.getTopicDetail(id, { signal });
+      // Best-effort: the star is decoration, and a topic still reads fine
+      // without knowing which unit it belongs to.
+      const chapter = await api.getChapterDetail(topic.chapterId, { signal }).catch(() => null);
+      return { topic, unit: chapter?.order ?? null };
+    },
+    [id],
+  );
+
+  const { data, loading, error, refetch } = useApi<TopicData>(fetcher, { enabled: !!id });
 
   // Record the visit for the Continue-learning card and the analytics tab.
   // Deliberately fire-and-forget: this must never block the render or surface an
@@ -44,112 +67,153 @@ export default function TopicDetailScreen() {
   }, [id]);
 
   if (loading) return <Loading label="Loading topic…" />;
-  if (error || !topic) return <ErrorView message={error ?? 'Topic unavailable.'} onRetry={() => refetch()} />;
+  if (error || !data) {
+    return <ErrorView message={error ?? 'Topic unavailable.'} onRetry={() => refetch()} />;
+  }
 
+  const { topic, unit } = data;
   const resolveUrl = (url: string) => (url.startsWith('http') ? url : `${API_BASE_URL}${url}`);
 
-  // Each topic gets its own colour from the palette, so headers are multicoloured
-  // across topics and match the card the student tapped to get here.
-  const accent = accentFor(topic.id);
-  const heroFg = accent.onSolid;
-  // Colour to place on the white chrome (back/share buttons, the badge): the
-  // accent itself, or its dark on-colour for a light accent like yellow.
-  const isLightAccent = accent.onSolid.toLowerCase() !== '#ffffff';
-  const onWhite = isLightAccent ? accent.onSolid : accent.solid;
-  const statusBarStyle = isLightAccent ? 'dark' : 'light';
+  // Each topic takes its chapter's colour, so a unit reads as one colour across
+  // every topic inside it.
+  const accent = accentFor(topic.chapterId);
+  const hasVideo = Boolean(topic.videoUrl);
+  const showVideo = hasVideo && tab === 'video';
+  const poster = topic.images[0] ? resolveUrl(topic.images[0].imageUrl) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: background }]}>
-      <StatusBar style={statusBarStyle} />
+      <StatusBar style="dark" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}>
-        {/* Per-topic solid-colour header on a white page — flat, no transparency. */}
-        <View style={[styles.hero, { backgroundColor: accent.solid, paddingTop: insets.top + Spacing.sm }]}>
-          <View style={styles.topBar}>
-            <IconButton
-              name="arrow-left"
-              onPress={() => router.back()}
-              background="#ffffff"
-              color={onWhite}
-              elevated={false}
-              accessibilityLabel="Go back"
-            />
-            {topic.videoUrl ? (
-              <IconButton
-                name="share"
-                onPress={() => Linking.openURL(topic.videoUrl!)}
-                background="#ffffff"
-                color={onWhite}
-                elevated={false}
-                accessibilityLabel="Open video link"
-              />
-            ) : null}
-          </View>
+        <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={styles.back}>
+            <Icon name="arrow-left" size={22} color={text} strokeWidth={2.2} />
+          </Pressable>
 
-          <View style={styles.heroText}>
-            <Badge label="Topic" icon="book" background="#ffffff" color={onWhite} />
-            <Text style={[styles.title, { color: heroFg }]}>{topic.title}</Text>
-            <View style={styles.metaRow}>
-              <Icon name="clock" size={15} color={heroFg} strokeWidth={2.2} />
-              <Text style={[styles.meta, { color: heroFg }]}>{formatDuration(topic.estimatedDuration)}</Text>
-            </View>
-          </View>
+          <Text style={[styles.title, { color: accent.solid }]} numberOfLines={2}>
+            {topic.title}
+          </Text>
+
+          {unit ? <UnitStar number={unit} /> : <View style={styles.starSpacer} />}
         </View>
 
-        {/* White content sheet lifts over the header via its rounded top corners. */}
-        <View style={[styles.sheet, { backgroundColor: card }]}>
-          {topic.videoUrl ? (
-            <PressableScale
-              onPress={() => Linking.openURL(topic.videoUrl!)}
-              scaleTo={0.98}
-              accessibilityRole="button"
-              accessibilityLabel="Watch the video lesson"
-              style={[styles.videoRow, { backgroundColor: surface }]}>
-              <PlayButton
-                size={44}
-                ring={accent.solid}
+        {hasVideo ? (
+          <View style={styles.tabs}>
+            <TabPill
+              label="Explanation"
+              active={tab === 'explanation'}
+              activeBg={tint}
+              activeFg={onTint}
+              idleBg={searchField}
+              idleFg={text}
+              onPress={() => setTab('explanation')}
+            />
+            <TabPill
+              label="Watch video"
+              active={tab === 'video'}
+              activeBg={tint}
+              activeFg={onTint}
+              idleBg={searchField}
+              idleFg={text}
+              onPress={() => setTab('video')}
+            />
+          </View>
+        ) : null}
+
+        <View style={styles.body}>
+          {showVideo ? (
+            <>
+              <PressableScale
                 onPress={() => Linking.openURL(topic.videoUrl!)}
-                accessibilityLabel="Play video"
-              />
-              <View style={styles.videoText}>
-                <ThemedText type="defaultSemiBold">Watch the lesson</ThemedText>
-                <ThemedText type="small" style={styles.videoHint}>
-                  Video walkthrough for this topic
-                </ThemedText>
-              </View>
-              <Icon name="chevron-right" size={20} color={iconColor} />
-            </PressableScale>
-          ) : null}
-
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Overview
-          </ThemedText>
-          {/* Explanation supports Markdown + LaTeX, rendered in an inline WebView. */}
-          <RichContent content={topic.explanation} style={styles.explanation} />
-
-          {topic.images.length > 0 ? (
-            <View style={styles.imagesSection}>
-              <ThemedText type="subtitle" style={styles.sectionTitle}>
-                Illustrations
-              </ThemedText>
-              {topic.images.map((image) => (
-                <View key={image.id} style={styles.imageWrap}>
-                  <ExpoImage
-                    source={{ uri: resolveUrl(image.imageUrl) }}
-                    style={[styles.image, { backgroundColor: surface }]}
-                    contentFit="cover"
-                    transition={200}
-                    accessibilityLabel={image.caption ?? 'Topic image'}
-                  />
-                  {image.caption ? <ThemedText style={styles.caption}>{image.caption}</ThemedText> : null}
+                scaleTo={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={`Play the video for ${topic.title}`}
+                style={[styles.player, { backgroundColor: surface }]}>
+                {poster ? (
+                  <ExpoImage source={{ uri: poster }} style={styles.poster} contentFit="cover" transition={200} />
+                ) : null}
+                <View style={styles.playOverlay} pointerEvents="none">
+                  <PlayButton size={56} ring={accent.solid} />
                 </View>
-              ))}
-            </View>
-          ) : null}
+              </PressableScale>
+
+              <Text style={[styles.videoTitle, { color: warning }]}>{topic.title}</Text>
+              <Text style={[styles.videoBody, { color: text }]}>
+                Watch this video and let&apos;s learn together.
+              </Text>
+              <View style={styles.durationRow}>
+                <Icon name="clock" size={16} color={tint} strokeWidth={2} />
+                <Text style={[styles.duration, { color: muted }]}>
+                  Duration {formatDuration(topic.estimatedDuration)}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              {/* Explanation supports Markdown + LaTeX, rendered in an inline WebView. */}
+              <RichContent content={topic.explanation} />
+
+              {topic.images.length > 0 ? (
+                <View style={styles.images}>
+                  {topic.images.map((image) => (
+                    <View key={image.id} style={styles.imageWrap}>
+                      <ExpoImage
+                        source={{ uri: resolveUrl(image.imageUrl) }}
+                        style={[styles.image, { backgroundColor: surface }]}
+                        contentFit="cover"
+                        transition={200}
+                        accessibilityLabel={image.caption ?? 'Topic image'}
+                      />
+                      {image.caption ? (
+                        <Text style={[styles.caption, { color: muted }]}>{image.caption}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/** One pill in the Explanation / Watch video switch. */
+function TabPill({
+  label,
+  active,
+  activeBg,
+  activeFg,
+  idleBg,
+  idleFg,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  activeBg: string;
+  activeFg: string;
+  idleBg: string;
+  idleFg: string;
+  onPress: () => void;
+}) {
+  return (
+    <PressableScale
+      onPress={onPress}
+      scaleTo={0.97}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+      style={[styles.tab, { backgroundColor: active ? activeBg : idleBg }]}>
+      <Text style={[styles.tabLabel, { color: active ? activeFg : idleFg }]}>{label}</Text>
+    </PressableScale>
   );
 }
 
@@ -157,85 +221,105 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  hero: {
-    paddingHorizontal: Spacing.lg,
-    // Extra bottom padding so the header colour extends behind the full sweep of
-    // the sheet's rounded corners (which overlap upward by Spacing.xxl below).
-    paddingBottom: Spacing.xxl + Spacing.lg,
-    gap: Spacing.xl,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroText: {
-    gap: Spacing.sm,
-  },
-  title: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.title,
-    lineHeight: 40,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  meta: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.small,
-  },
-  sheet: {
-    // Overlap the header by more than the corner radius (Radius.xxl = 28) so the
-    // rounded corners always sit on the header colour, never cutting to white.
-    marginTop: -Spacing.xxl,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    padding: Spacing.xl,
-    minHeight: 400,
-    gap: Spacing.sm,
-  },
-  videoRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    marginBottom: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
   },
-  videoText: {
+  back: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -Spacing.md,
+  },
+  title: {
     flex: 1,
-    gap: 2,
+    fontSize: FontSizes.subtitle,
+    lineHeight: 26,
+    fontFamily: Fonts.bold,
+    textAlign: 'center',
   },
-  videoHint: {
-    opacity: 0.7,
+  /** Keeps the title centred when there is no star to balance the back button. */
+  starSpacer: {
+    width: MIN_TOUCH_TARGET,
   },
-  sectionTitle: {
+  tabs: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+  },
+  tab: {
+    height: MIN_TOUCH_TARGET,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.sm,
+    // Android clips borderRadius only with an explicit overflow.
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabLabel: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
+  },
+  body: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+  },
+  player: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  poster: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  playOverlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoTitle: {
+    fontSize: FontSizes.body,
+    fontFamily: Fonts.bold,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
   },
-  explanation: {
-    // Nudge the rendered content up so it hugs the "Overview" heading; the
-    // WebView carries its own top margin via the HTML body reset.
-    marginTop: Spacing.xs,
+  videoBody: {
+    fontSize: FontSizes.small,
+    lineHeight: 22,
+    fontFamily: Fonts.regular,
   },
-  imagesSection: {
+  durationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  duration: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+  },
+  images: {
+    gap: Spacing.lg,
     marginTop: Spacing.md,
   },
   imageWrap: {
     gap: Spacing.xs,
-    marginBottom: Spacing.md,
   },
   image: {
     width: '100%',
     height: 220,
     borderRadius: Radius.lg,
+    overflow: 'hidden',
   },
   caption: {
-    opacity: 0.7,
     fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
     textAlign: 'center',
   },
 });

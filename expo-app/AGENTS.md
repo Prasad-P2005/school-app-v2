@@ -1,3 +1,8 @@
+> **Temporary workflow (delete when done):** while the app is being migrated onto
+> the plum design system, follow `TEMP-UI-MIGRATION-WORKFLOW.md` — todos,
+> measure-the-mockup, tokens-first, verify-then-claim. Delete that file and this
+> pointer once §10 of `docs/DESIGN_SYSTEM.md` has no migration follow-ups left.
+
 # Expo HAS CHANGED
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v54.0.0/ before writing any code.

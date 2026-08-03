@@ -1,6 +1,7 @@
 import IconAlertTriangle from '@tabler/icons-react-native/IconAlertTriangle';
 import IconArrowLeft from '@tabler/icons-react-native/IconArrowLeft';
 import IconArrowRight from '@tabler/icons-react-native/IconArrowRight';
+import IconBell from '@tabler/icons-react-native/IconBell';
 import IconBook from '@tabler/icons-react-native/IconBook';
 import IconBrandGoogle from '@tabler/icons-react-native/IconBrandGoogle';
 import IconBulb from '@tabler/icons-react-native/IconBulb';
@@ -18,6 +19,7 @@ import IconEye from '@tabler/icons-react-native/IconEye';
 import IconEyeOff from '@tabler/icons-react-native/IconEyeOff';
 import IconFileText from '@tabler/icons-react-native/IconFileText';
 import IconFlask from '@tabler/icons-react-native/IconFlask';
+import IconHome from '@tabler/icons-react-native/IconHome';
 import IconInbox from '@tabler/icons-react-native/IconInbox';
 import IconList from '@tabler/icons-react-native/IconList';
 import IconLock from '@tabler/icons-react-native/IconLock';
@@ -43,6 +45,8 @@ import type { StyleProp, ViewStyle } from 'react-native';
  */
 export const ICON_MAP = {
   book: IconBook,
+  home: IconHome,
+  bell: IconBell,
   'chevron-right': IconChevronRight,
   'chevron-left': IconChevronLeft,
   'chevron-down': IconChevronDown,

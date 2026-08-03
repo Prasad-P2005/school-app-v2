@@ -1,30 +1,25 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  type TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { GoogleLogo } from '@/components/ui/google-logo';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Logo } from '@/components/ui/logo';
-import { FontSizes, Radius, Spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
 
+const HERO = require('@/assets/images/hero-onboarding.png');
+
 export default function LoginScreen() {
-  const background = useThemeColor({}, 'background');
-  const surface = useThemeColor({}, 'surface');
-  const danger = useThemeColor({}, 'danger');
+  const muted = useThemeColor({}, 'muted');
+  const link = useThemeColor({}, 'link');
   const success = useThemeColor({}, 'success');
+
   const { reset } = useLocalSearchParams<{ reset?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -86,40 +81,22 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, { backgroundColor: background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive">
-        <View style={styles.header}>
-          <View style={styles.logo}>
-            <Logo size={72} />
-          </View>
-          <ThemedText type="display">Welcome back</ThemedText>
-          <ThemedText style={styles.subtitle}>Sign in to continue learning</ThemedText>
-        </View>
+    <Screen bleed>
+      <ScreenHeader
+        image={HERO}
+        title="Log In"
+        subtitle="Welcome back — continue where you left off"
+        error={formError}
+      />
+
+      <View style={styles.body}>
+        {showResetBanner && !formError ? (
+          <Text style={[styles.notice, { color: success }]}>
+            Password updated — sign in with your new password.
+          </Text>
+        ) : null}
 
         <View style={styles.form}>
-          {showResetBanner && !formError ? (
-            <View
-              style={[
-                styles.errorBanner,
-                { backgroundColor: success + '18', borderColor: success + '40' },
-              ]}>
-              <Icon name="check-circle" size={18} color={success} />
-              <ThemedText style={[styles.errorBannerText, { color: success }]}>
-                Password updated — sign in with your new password.
-              </ThemedText>
-            </View>
-          ) : null}
-          {formError ? (
-            <View style={[styles.errorBanner, { backgroundColor: danger + '18', borderColor: danger + '40' }]}>
-              <Icon name="x-circle" size={18} color={danger} />
-              <ThemedText style={[styles.errorBannerText, { color: danger }]}>{formError}</ThemedText>
-            </View>
-          ) : null}
           <Input
             label="Email"
             placeholder="you@example.com"
@@ -153,25 +130,26 @@ export default function LoginScreen() {
             onSubmitEditing={handleEmailSignIn}
             error={errors.password}
           />
-
-          <Link href="/(auth)/forgot-password" push style={styles.forgotLink}>
-            <ThemedText type="link">Forgot password?</ThemedText>
-          </Link>
-
-          <Button title="Sign in" size="lg" loading={loading} onPress={handleEmailSignIn} style={styles.submit} />
         </View>
 
-        <View style={styles.divider}>
-          <View style={[styles.line, { backgroundColor: surface }]} />
-          <ThemedText type="small" style={styles.orText}>
-            or
-          </ThemedText>
-          <View style={[styles.line, { backgroundColor: surface }]} />
-        </View>
+        <Link href="/(auth)/forgot-password" push style={styles.forgot}>
+          <Text style={[styles.link, { color: link }]}>Forgot password?</Text>
+        </Link>
+
+        <Button
+          title="Log In"
+          size="lg"
+          loading={loading}
+          onPress={handleEmailSignIn}
+          style={styles.submit}
+        />
+
+        <Text style={[styles.helper, styles.spaced, { color: muted }]}>Or continue with</Text>
 
         <Button
           title="Continue with Google"
           variant="social"
+          size="lg"
           leading={<GoogleLogo size={20} />}
           loading={socialLoading === 'google'}
           disabled={socialLoading !== null}
@@ -179,9 +157,9 @@ export default function LoginScreen() {
         />
 
         <View style={styles.footer}>
-          <ThemedText style={styles.footerText}>Don&apos;t have an account? </ThemedText>
+          <Text style={[styles.helper, { color: muted }]}>Don&apos;t have an account? </Text>
           <Link href="/(auth)/signup" push>
-            <ThemedText type="link">Sign up</ThemedText>
+            <Text style={[styles.link, { color: link }]}>Sign Up</Text>
           </Link>
         </View>
 
@@ -190,76 +168,47 @@ export default function LoginScreen() {
             API: {API_BASE_URL}
           </ThemedText>
         ) : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
+  body: {
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.xxl,
   },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: Spacing.xl,
-    gap: Spacing.lg,
+  form: { gap: Spacing.xl },
+  notice: {
+    fontSize: FontSizes.caption,
+    fontFamily: Fonts.regular,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
   },
-  header: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: Spacing.sm,
-  },
-  logo: {
-    marginBottom: Spacing.md,
-  },
-  subtitle: {
-    opacity: 0.7,
-  },
-  form: {
-    gap: Spacing.md,
-  },
-  submit: {
-    marginTop: Spacing.sm,
-  },
-  forgotLink: {
+  forgot: {
     alignSelf: 'flex-end',
+    marginTop: Spacing.md,
   },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  errorBannerText: {
-    flex: 1,
+  submit: { marginTop: Spacing.xl },
+  helper: {
     fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+    textAlign: 'center',
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  line: {
-    flex: 1,
-    height: 1.5,
-  },
-  orText: {
-    opacity: 0.6,
+  spaced: { marginTop: Spacing.xl, marginBottom: Spacing.lg },
+  link: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: Spacing.xs,
-  },
-  footerText: {
-    opacity: 0.8,
+    alignItems: 'baseline',
+    marginTop: Spacing.xl,
   },
   hint: {
     textAlign: 'center',
     opacity: 0.5,
+    marginTop: Spacing.lg,
   },
 });

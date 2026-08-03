@@ -13,6 +13,12 @@ interface ScreenProps extends ScrollViewProps {
   centered?: boolean;
   /** When true, respect the top safe-area inset (use on headerless screens). */
   edgeTop?: boolean;
+  /**
+   * Drop the horizontal gutter and top padding so content can run full-bleed
+   * (hero illustrations). The screen then owns its own padding — wrap inner
+   * sections in a `paddingHorizontal: Spacing.screen` view.
+   */
+  bleed?: boolean;
   /** Pull-to-refresh handler. When provided a RefreshControl is wired up. */
   onRefresh?: () => void;
   /** Whether a pull-to-refresh is currently in progress. */
@@ -29,6 +35,7 @@ export function Screen({
   children,
   centered = false,
   edgeTop = false,
+  bleed = false,
   onRefresh,
   refreshing = false,
   contentContainerStyle,
@@ -38,8 +45,9 @@ export function Screen({
   const tint = useThemeColor({}, 'tint');
 
   const insetStyle = {
-    paddingTop: edgeTop ? insets.top + Spacing.lg : Spacing.lg,
+    paddingTop: bleed ? 0 : edgeTop ? insets.top + Spacing.lg : Spacing.lg,
     paddingBottom: insets.bottom + Spacing.xxl,
+    ...(bleed ? { paddingHorizontal: 0, gap: 0 } : null),
   };
 
   if (centered) {
@@ -68,14 +76,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.screen,
     gap: Spacing.sm,
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.screen,
     gap: Spacing.md,
   },
 });

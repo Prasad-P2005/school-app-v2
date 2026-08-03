@@ -1,16 +1,25 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { OtpInput } from '@/components/ui/otp-input';
 import { Screen } from '@/components/ui/screen';
-import { Spacing } from '@/constants/theme';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Fonts, FontSizes, Spacing } from '@/constants/theme';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
 import { clearDraft } from '@/lib/onboarding-draft';
 
+const HERO = require('@/assets/images/hero-otp.png');
+
+/** Digits the backend issues. The mockup draws five boxes; the code is six. */
+const CODE_LENGTH = 6;
+
 export default function VerifyOtpScreen() {
+  const muted = useThemeColor({}, 'muted');
+  const link = useThemeColor({}, 'link');
+
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -31,7 +40,19 @@ export default function VerifyOtpScreen() {
       } catch (err) {
         if (!active) return;
         // A cooldown here is expected (parent-details already sent one).
-        if (err instanceof ApiError && err.status !== 429) setError(err.message);
+        if (!(err instanceof ApiError) || err.status === 429) return;
+        // The backend refuses to send a code to an already-verified parent, so
+        // landing here with nothing left to verify would strand the student on
+        // a screen whose only action can never succeed. Ask the profile rather
+        // than matching the error text, and leave if there is nothing to do.
+        const me = await api.getMe().catch(() => null);
+        if (!active) return;
+        if (me?.parent?.verified) {
+          clearDraft();
+          router.replace('/(tabs)');
+          return;
+        }
+        setError(err.message);
       }
     })();
     return () => {
@@ -40,8 +61,8 @@ export default function VerifyOtpScreen() {
   }, []);
 
   async function handleVerify() {
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code.');
+    if (!new RegExp(`^\\d{${CODE_LENGTH}}$`).test(code)) {
+      setError(`Enter the ${CODE_LENGTH}-digit code.`);
       return;
     }
     setError(null);
@@ -49,7 +70,8 @@ export default function VerifyOtpScreen() {
     try {
       await api.verifyParentOtp(code);
       clearDraft();
-      router.replace('/(tabs)');
+      // The celebration screen owns the hand-off to the dashboard.
+      router.replace('/(onboarding)/welcome');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not verify. Try again.');
     } finally {
@@ -72,38 +94,67 @@ export default function VerifyOtpScreen() {
   }
 
   return (
-    <Screen edgeTop>
-      <ThemedText type="display">Verify account</ThemedText>
-      <ThemedText style={styles.subtitle}>
-        Enter the 6-digit code we emailed{sentTo ? ` to ${sentTo}` : ' to the parent'}.
-      </ThemedText>
+    <Screen bleed contentContainerStyle={styles.grow}>
+      <ScreenHeader
+        image={HERO}
+        title="OTP Verification"
+        subtitle={sentTo ? `We have sent an OTP to ${sentTo}` : 'We have sent an OTP to the parent'}
+      />
 
-      <View style={styles.form}>
-        <Input
-          label="Verification code"
-          placeholder="123456"
-          keyboardType="number-pad"
-          maxLength={6}
+      <View style={styles.body}>
+        <OtpInput
           value={code}
-          onChangeText={(v) => {
-            setCode(v.replace(/\D/g, ''));
+          onChange={(v) => {
+            setCode(v);
             if (error) setError(null);
           }}
+          length={CODE_LENGTH}
           error={error}
         />
-        <Button title="Verify" size="lg" loading={verifying} onPress={handleVerify} />
-        <Button title="Resend code" variant="ghost" loading={resending} onPress={handleResend} />
-      </View>
 
-      <ThemedText type="small" style={styles.note}>
-        Verification is by email for now — we&apos;re switching to your mobile number soon.
-      </ThemedText>
+        <View style={styles.resend}>
+          <Text style={[styles.helper, { color: muted }]}>Didn&apos;t receive OTP code?</Text>
+          <Pressable
+            onPress={handleResend}
+            disabled={resending}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Resend OTP">
+            <Text style={[styles.link, { color: link }]}>
+              {resending ? 'Sending…' : 'Resend OTP'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Pushes the CTA to the bottom of the sheet, as drawn. */}
+        <View style={styles.spacer} />
+
+        <Button title="Verify code" size="lg" loading={verifying} onPress={handleVerify} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  subtitle: { opacity: 0.7, marginBottom: Spacing.lg },
-  form: { gap: Spacing.md },
-  note: { opacity: 0.6, marginTop: Spacing.xl, textAlign: 'center' },
+  grow: { flexGrow: 1 },
+  body: {
+    flex: 1,
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.xxl,
+  },
+  resend: {
+    alignItems: 'center',
+    marginTop: Spacing.xl,
+    gap: Spacing.xs,
+  },
+  helper: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.regular,
+  },
+  link: {
+    fontSize: FontSizes.small,
+    fontFamily: Fonts.semibold,
+    textDecorationLine: 'underline',
+  },
+  spacer: { flex: 1, minHeight: Spacing.xxl },
 });
