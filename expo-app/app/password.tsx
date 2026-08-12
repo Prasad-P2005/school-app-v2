@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { clearPendingOAuthSignup, getPendingOAuthSignup } from '@/lib/pending-oauth-signup';
 import { clearPendingPassword, getPendingPassword } from '@/lib/pending-password';
 
 type FieldErrors = { current?: string; password?: string; confirm?: string };
@@ -50,7 +51,7 @@ export default function PasswordScreen() {
   function isSetMode(): boolean {
     if (mode === 'set') return true;
     if (mode === 'change') return false;
-    return hasPassword === false;
+    return getPendingOAuthSignup() || hasPassword === false;
   }
 
   function validate(): boolean {
@@ -69,7 +70,8 @@ export default function PasswordScreen() {
     if (!validate()) return;
     setLoading(true);
 
-    const cameFromGoogleSignup = mode === 'set' && Boolean(getPendingPassword());
+    const cameFromGoogleSignup =
+      mode === 'set' && (getPendingOAuthSignup() || Boolean(getPendingPassword()));
 
     try {
       if (isSetMode()) {
@@ -79,6 +81,7 @@ export default function PasswordScreen() {
       }
 
       clearPendingPassword();
+      clearPendingOAuthSignup();
       if (cameFromGoogleSignup) {
         router.replace('/(tabs)');
       } else {
@@ -102,10 +105,12 @@ export default function PasswordScreen() {
   return (
     <Screen bleed>
       <ScreenHeader
-        title={isSetMode() ? 'Set password' : 'Change password'}
+        title={isSetMode() ? 'Set up a password' : 'Change password'}
         subtitle={
           isSetMode()
-            ? 'Add a password so you can also sign in with your email.'
+            ? getPendingOAuthSignup()
+              ? 'Your Google account is ready. Add a password so you can also sign in with your email.'
+              : 'Add a password so you can also sign in with your email.'
             : 'Choose a new password for your account.'
         }
         error={formError}

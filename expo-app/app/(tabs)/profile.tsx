@@ -17,6 +17,7 @@ import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, invalidateProfile } from '@/lib/api';
 import { authClient, clearBearerToken } from '@/lib/auth';
+import { clearPendingOAuthSignup } from '@/lib/pending-oauth-signup';
 import { clearPendingPassword } from '@/lib/pending-password';
 import { API_BASE_URL } from '@/lib/config';
 
@@ -46,6 +47,7 @@ export default function ProfileScreen() {
     // password captured for a Google signup that never completed.
     invalidateProfile();
     clearPendingPassword();
+    clearPendingOAuthSignup();
     setSigningOut(false);
     // The root auth gate observes the cleared session and redirects to login.
   }

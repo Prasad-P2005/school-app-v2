@@ -22,6 +22,7 @@ import { SPLASH_MARK_DURATION_MS } from '@/components/ui/splash-mark';
 import { Button } from '@/components/ui/button';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
+import { getPendingOAuthSignup } from '@/lib/pending-oauth-signup';
 import { getPendingPassword } from '@/lib/pending-password';
 
 export const unstable_settings = {
@@ -97,7 +98,7 @@ export default function RootLayout() {
 
     if (!session || onPassword) return;
 
-    if (getPendingPassword()) {
+    if (getPendingOAuthSignup() || getPendingPassword()) {
       router.replace({ pathname: '/password', params: { mode: 'set' } });
     } else if (inAuthGroup) {
       router.replace('/(tabs)');

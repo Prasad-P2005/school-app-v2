@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
+import { clearPendingOAuthSignup, setPendingOAuthSignup } from '@/lib/pending-oauth-signup';
 import { clearPendingPassword, setPendingPassword } from '@/lib/pending-password';
 
 const HERO = require('@/assets/images/hero-onboarding.png');
@@ -52,6 +53,7 @@ export default function SignupScreen() {
   async function handleEmailSignUp() {
     setFormError(null);
     clearPendingPassword();
+    clearPendingOAuthSignup();
     if (!validate()) return;
     setLoading(true);
     try {
@@ -73,6 +75,7 @@ export default function SignupScreen() {
 
   async function handleSocial(provider: 'google') {
     setFormError(null);
+    setPendingOAuthSignup();
 
     const hasPasswordInput = password.length > 0 || confirm.length > 0;
     if (hasPasswordInput) {
@@ -93,6 +96,7 @@ export default function SignupScreen() {
       });
       if (error) {
         clearPendingPassword();
+        clearPendingOAuthSignup();
         setFormError(
           error.message ??
             'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
@@ -100,6 +104,7 @@ export default function SignupScreen() {
       }
     } catch {
       clearPendingPassword();
+      clearPendingOAuthSignup();
       setFormError('Unable to reach the auth server. Check your network and API URL.');
     } finally {
       setSocialLoading(null);

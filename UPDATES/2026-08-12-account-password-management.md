@@ -4,7 +4,7 @@
 
 Added account-password management so Better Auth users can have both Google OAuth and email/password login methods on the same user.
 
-- **Students who sign up with Google can optionally provide a password** on the signup form. If they do, the password is linked to their existing Better Auth user after OAuth completes.
+- **Students who sign up with Google are prompted to set a password immediately after OAuth completes.** The signup form's password field is optional and only prefills the setup screen; the setup screen itself requires a password before the student reaches the tabs.
 - **Students can set a first password or change an existing password** from the profile screen.
 - **Admins can change an existing password** from the profile screen. Admins do not get a set-password prompt because admin accounts are seeded with credentials, not self-serve signed up.
 - The backend exposes a small account-password API shared by both apps.
@@ -17,12 +17,13 @@ Better Auth's `setPassword` endpoint is server-only, so the backend wraps it in 
 - `backend/src/controllers/account.controller.ts` — password status, set, change
 - `backend/src/routes/account.routes.ts` — `GET/POST/PATCH /api/account/password`
 - `backend/src/routes/index.ts` — mount account routes
-- `expo-app/lib/pending-password.ts` — in-memory Google-signup password holder
+- `expo-app/lib/pending-password.ts` — in-memory Google-signup password prefill
+- `expo-app/lib/pending-oauth-signup.ts` — in-memory first-time OAuth setup flag
 - `expo-app/lib/api.ts` — password API helpers
 - `expo-app/app/password.tsx` — set/change password screen
-- `expo-app/app/_layout.tsx` — register screen + route pending Google password to it
-- `expo-app/app/(auth)/signup.tsx` — optional Google password capture
-- `expo-app/app/(auth)/login.tsx` — clear stale pending password on non-Google login
+- `expo-app/app/_layout.tsx` — register screen + route first-time OAuth signup to password setup
+- `expo-app/app/(auth)/signup.tsx` — optional Google password prefill + setup flag
+- `expo-app/app/(auth)/login.tsx` — clear stale OAuth setup state on non-Google login
 - `expo-app/app/(tabs)/profile.tsx` — password action
 - `admin-app/lib/api.ts` — password API helpers
 - `admin-app/app/password.tsx` — change password screen
