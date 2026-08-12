@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
+import { clearPendingPassword, setPendingPassword } from '@/lib/pending-password';
 
 const HERO = require('@/assets/images/hero-onboarding.png');
 
@@ -50,6 +51,7 @@ export default function SignupScreen() {
 
   async function handleEmailSignUp() {
     setFormError(null);
+    clearPendingPassword();
     if (!validate()) return;
     setLoading(true);
     try {
@@ -71,6 +73,15 @@ export default function SignupScreen() {
 
   async function handleSocial(provider: 'google') {
     setFormError(null);
+
+    const hasPasswordInput = password.length > 0 || confirm.length > 0;
+    if (hasPasswordInput) {
+      if (!validatePasswordFields()) return;
+      setPendingPassword(password);
+    } else {
+      clearPendingPassword();
+    }
+
     setSocialLoading(provider);
     try {
       // Backend Google uses disableImplicitSignUp — requestSignUp is required to
@@ -81,16 +92,27 @@ export default function SignupScreen() {
         requestSignUp: true,
       });
       if (error) {
+        clearPendingPassword();
         setFormError(
           error.message ??
             'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
         );
       }
     } catch {
+      clearPendingPassword();
       setFormError('Unable to reach the auth server. Check your network and API URL.');
     } finally {
       setSocialLoading(null);
     }
+  }
+
+  function validatePasswordFields(): boolean {
+    const next: FieldErrors = {};
+    if (!password) next.password = 'Password is required.';
+    else if (password.length < 8) next.password = 'Password must be at least 8 characters.';
+    if (password !== confirm) next.confirm = 'Passwords do not match.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
   }
 
   return (
@@ -137,7 +159,7 @@ export default function SignupScreen() {
           />
           <Input
             ref={passwordRef}
-            label="Password"
+            label="Password (optional for Google)"
             placeholder="At least 8 characters"
             toggleSecure
             textContentType="newPassword"

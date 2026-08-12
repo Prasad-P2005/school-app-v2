@@ -12,6 +12,7 @@ import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
+import { clearPendingPassword } from '@/lib/pending-password';
 
 const HERO = require('@/assets/images/hero-onboarding.png');
 
@@ -47,6 +48,7 @@ export default function LoginScreen() {
 
   async function handleEmailSignIn() {
     setFormError(null);
+    clearPendingPassword();
     if (!validate()) return;
     setLoading(true);
     try {
@@ -64,6 +66,7 @@ export default function LoginScreen() {
 
   async function handleSocial(provider: 'google') {
     setFormError(null);
+    clearPendingPassword();
     setSocialLoading(provider);
     try {
       // No requestSignUp: backend disableImplicitSignUp blocks OAuth registration

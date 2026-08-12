@@ -22,6 +22,7 @@ import { SPLASH_MARK_DURATION_MS } from '@/components/ui/splash-mark';
 import { Button } from '@/components/ui/button';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { authClient } from '@/lib/auth';
+import { getPendingPassword } from '@/lib/pending-password';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -87,9 +88,18 @@ export default function RootLayout() {
     if (isPending) return;
     const inAuthGroup = segments[0] === '(auth)';
     const onIntro = segments[0] === 'intro';
+    const onPassword = segments[0] === 'password';
+
     if (!session && !inAuthGroup && !onIntro) {
       router.replace('/intro');
-    } else if (session && inAuthGroup) {
+      return;
+    }
+
+    if (!session || onPassword) return;
+
+    if (getPendingPassword()) {
+      router.replace({ pathname: '/password', params: { mode: 'set' } });
+    } else if (inAuthGroup) {
       router.replace('/(tabs)');
     }
   }, [session, isPending, segments, router]);
@@ -128,6 +138,8 @@ export default function RootLayout() {
         {/* Both draw their own header and back control. */}
         <Stack.Screen name="edit-student" options={{ headerShown: false }} />
         <Stack.Screen name="edit-parent" options={{ headerShown: false }} />
+        {/* Draws its own header and back control. */}
+        <Stack.Screen name="password" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style="dark" />
       </ThemeProvider>

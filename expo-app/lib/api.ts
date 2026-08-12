@@ -217,4 +217,21 @@ export const api = {
     request<OngoingTopic | null>('/api/student/progress/ongoing', opts),
 
   getAnalytics: (opts?: RequestOptions) => request<Analytics>('/api/student/analytics', opts),
+
+  getPasswordStatus: (opts?: RequestOptions) =>
+    request<{ hasPassword: boolean }>('/api/account/password', opts),
+
+  setPassword: (newPassword: string, opts?: RequestOptions) =>
+    request<{ hasPassword: boolean }>('/api/account/password', {
+      ...opts,
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    }),
+
+  changePassword: (currentPassword: string, newPassword: string, opts?: RequestOptions) =>
+    request<{ hasPassword: boolean }>('/api/account/password', {
+      ...opts,
+      method: 'PATCH',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };

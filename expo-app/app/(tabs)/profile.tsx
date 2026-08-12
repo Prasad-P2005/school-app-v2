@@ -17,6 +17,7 @@ import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, invalidateProfile } from '@/lib/api';
 import { authClient, clearBearerToken } from '@/lib/auth';
+import { clearPendingPassword } from '@/lib/pending-password';
 import { API_BASE_URL } from '@/lib/config';
 
 /** Breathing room under the last panel. */
@@ -41,8 +42,10 @@ export default function ProfileScreen() {
       // Ignore — clearing the local token is enough to log out on the client.
     }
     await clearBearerToken();
-    // Never let the next account see this one's cached profile.
+    // Never let the next account see this one's cached profile or a stale
+    // password captured for a Google signup that never completed.
     invalidateProfile();
+    clearPendingPassword();
     setSigningOut(false);
     // The root auth gate observes the cleared session and redirects to login.
   }
@@ -128,6 +131,12 @@ export default function ProfileScreen() {
               icon="mail"
               label="Edit parent details"
               onPress={() => router.push('/edit-parent')}
+              divider={border}
+            />
+            <ActionRow
+              icon="lock"
+              label="Password"
+              onPress={() => router.push('/password')}
               divider={border}
             />
             <ActionRow

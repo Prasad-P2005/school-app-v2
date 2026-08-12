@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import accountRoutes from './account.routes.js';
 import adminRoutes from './admin.routes.js';
 import standardRoutes from './standard.routes.js';
 import subjectRoutes from './subject.routes.js';
@@ -17,6 +18,7 @@ router.get('/health', (_req, res) => {
   res.json({ success: true, message: 'Service healthy', data: { status: 'ok', uptime: process.uptime() } });
 });
 
+router.use('/account', accountRoutes);
 router.use('/admin', adminRoutes);
 router.use('/standards', standardRoutes);
 router.use('/subjects', subjectRoutes);
