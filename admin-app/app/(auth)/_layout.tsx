@@ -12,10 +12,10 @@ export default function AuthLayout() {
         headerStyle: { backgroundColor: Colors.light.background },
         contentStyle: { backgroundColor: Colors.light.background },
       }}>
-      {/* Both draw their own centred header (and `signup` its own back control),
-          and `signup` bleeds a hero to the top edge, so no nav header. */}
+      {/* Login draws its own centred header / hero — no nav header. */}
       <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="signup" options={{ headerShown: false }} />
+      {/* Admin accounts are seeded/migrated only — no self-serve signup. */}
+      <Stack.Screen name="signup" options={{ href: null, headerShown: false }} />
       {/*
         The reset screens are top-aligned, so they must NOT use `headerTransparent`:
         a transparent header overlays the content and the screen title renders under

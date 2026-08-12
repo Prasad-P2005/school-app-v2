@@ -73,7 +73,13 @@ export default function SignupScreen() {
     setFormError(null);
     setSocialLoading(provider);
     try {
-      const { error } = await authClient.signIn.social({ provider, callbackURL: '/' });
+      // Backend Google uses disableImplicitSignUp — requestSignUp is required to
+      // create a new student account via OAuth. Login must not pass this flag.
+      const { error } = await authClient.signIn.social({
+        provider,
+        callbackURL: '/',
+        requestSignUp: true,
+      });
       if (error) {
         setFormError(
           error.message ??

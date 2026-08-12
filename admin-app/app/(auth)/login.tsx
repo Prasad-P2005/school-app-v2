@@ -78,12 +78,27 @@ export default function LoginScreen() {
     clearDeniedParam();
     setSocialLoading(provider);
     try {
+      // Never pass requestSignUp: admin users are seeded/migrated only.
+      // Backend Google has disableImplicitSignUp so unknown emails create no DB row.
       const { error } = await authClient.signIn.social({ provider, callbackURL: '/' });
       if (error) {
-        setFormError(
-          error.message ??
-            'Make sure Google OAuth is configured on the backend.',
-        );
+        const message = error.message ?? '';
+        const normalized = message.toLowerCase();
+        if (
+          normalized.includes('signup disabled') ||
+          normalized.includes('sign up disabled') ||
+          normalized.includes('sign-up disabled')
+        ) {
+          setFormError(NO_ACCESS_MESSAGE);
+        } else if (normalized.includes('account not linked')) {
+          setFormError(
+            'This Google account is not linked to an admin user. Use email/password or ask an operator to re-seed access.',
+          );
+        } else {
+          setFormError(
+            message || 'Make sure Google OAuth is configured on the backend.',
+          );
+        }
       }
     } catch {
       setFormError('Unable to reach the auth server. Check your network and API URL.');

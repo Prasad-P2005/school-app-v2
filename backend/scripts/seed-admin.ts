@@ -83,9 +83,23 @@ if (!existing[0]) {
   logger.info({ email: adminEmail }, 'Admin user already exists');
 }
 
+// Better Auth signUpEmail creates emailVerified=false. Without true, Google
+// account linking can fail for seeded credential admins on first OAuth login.
+async function markAllowlistedUsersVerified(emails: Iterable<string>): Promise<void> {
+  const now = new Date();
+  for (const email of emails) {
+    await db
+      .update(user)
+      .set({ emailVerified: true, updatedAt: now })
+      .where(eq(user.email, email));
+  }
+}
+
 try {
   await upsertAdminAllowlist(allowlistEmails);
   logger.info({ emails: [...allowlistEmails] }, 'Admin allowlist upserted');
+  await markAllowlistedUsersVerified(allowlistEmails);
+  logger.info({ emails: [...allowlistEmails] }, 'Allowlisted admin users marked emailVerified');
 } catch (error) {
   logger.error({ err: error }, 'Failed to upsert admin allowlist');
   await pool.end();

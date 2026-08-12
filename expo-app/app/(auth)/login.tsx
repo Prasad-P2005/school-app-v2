@@ -66,12 +66,24 @@ export default function LoginScreen() {
     setFormError(null);
     setSocialLoading(provider);
     try {
+      // No requestSignUp: backend disableImplicitSignUp blocks OAuth registration
+      // from the login screen. New Google users must use Sign Up.
       const { error } = await authClient.signIn.social({ provider, callbackURL: '/' });
       if (error) {
-        setFormError(
-          error.message ??
-            'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
-        );
+        const message = error.message ?? '';
+        const normalized = message.toLowerCase();
+        if (
+          normalized.includes('signup disabled') ||
+          normalized.includes('sign up disabled') ||
+          normalized.includes('sign-up disabled')
+        ) {
+          setFormError('No account found for this Google email. Sign up first.');
+        } else {
+          setFormError(
+            message ||
+              'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
+          );
+        }
       }
     } catch {
       setFormError('Unable to reach the auth server. Check your network and API URL.');

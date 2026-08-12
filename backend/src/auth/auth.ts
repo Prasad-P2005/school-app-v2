@@ -193,6 +193,15 @@ export const auth = betterAuth({
     // device, so the attacker keeps access and the reset remediates nothing.
     revokeSessionsOnPasswordReset: true,
   },
+  // Seeded admin credential users must be linkable to Google on first OAuth
+  // login. Trust Google so account linking is not blocked when the local row
+  // was created by seed (emailVerified may still be false until seed marks it).
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ['google'],
+    },
+  },
   session: {
     // Explicit 7-day session lifetime with a rolling 1-day refresh window.
     expiresIn: 60 * 60 * 24 * 7,
@@ -234,6 +243,10 @@ export const auth = betterAuth({
     google: {
       clientId: env.GOOGLE_CLIENT_ID!,
       clientSecret: env.GOOGLE_CLIENT_SECRET!,
+      // Do not auto-create users on Google sign-in. Unknown emails get
+      // "signup disabled" and no DB row. Student app must pass
+      // requestSignUp: true on intentional signup; admin-app must never.
+      disableImplicitSignUp: true,
     },
   },
   plugins: [
