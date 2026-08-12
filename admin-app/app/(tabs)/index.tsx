@@ -1,0 +1,9 @@
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { BrandHeader } from "@/components/ui/brand-header";
+import { Appear } from "@/components/ui/appear";
+import { Panel } from "@/components/ui/panel";
+import { Icon } from "@/components/ui/icon";
+import { Fonts, FontSizes, Spacing } from "@/constants/theme";
+import { useThemeColor } from "@/hooks/use-theme-color";
+export default function DashboardScreen() { const text = useThemeColor({}, "text"); const muted = useThemeColor({}, "muted"); return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}><BrandHeader title="Admin"><Text style={styles.heading}>School workspace</Text><Text style={styles.subheading}>Manage learning content and school operations.</Text></BrandHeader><View style={styles.body}><Appear delay={40}><Panel title="Welcome"><Text style={[styles.copy, { color: text }]}>Your admin account is verified and ready.</Text><Text style={[styles.hint, { color: muted }]}>Admin tools will appear here as they are connected.</Text></Panel></Appear><Appear delay={100}><Panel title="Access"><View style={styles.row}><Icon name="lock" size={22} color={text} /><Text style={[styles.copy, { color: text }]}>Database-backed administrator access</Text></View></Panel></Appear></View></ScrollView>; }
+const styles = StyleSheet.create({ content: { paddingBottom: Spacing.xxl }, heading: { color: "white", fontFamily: Fonts.bold, fontSize: FontSizes.title }, subheading: { color: "white", fontFamily: Fonts.regular, fontSize: FontSizes.small, opacity: 0.86, marginTop: Spacing.xs }, body: { padding: Spacing.screen, gap: Spacing.lg }, copy: { fontFamily: Fonts.medium, fontSize: FontSizes.body }, hint: { fontFamily: Fonts.regular, fontSize: FontSizes.small, marginTop: Spacing.sm }, row: { flexDirection: "row", alignItems: "center", gap: Spacing.md } });

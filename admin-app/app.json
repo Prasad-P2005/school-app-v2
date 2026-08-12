@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Edzy Admin",
+    "slug": "edzy-admin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "edzyadmin",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.solithix.edzy.admin"
+    },
+    "android": {
+      "package": "com.solithix.edzy.admin",
+      "adaptiveIcon": {
+        "backgroundColor": "#491b6d",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-blank.png",
+          "backgroundColor": "#491b6d",
+          "dark": {
+            "image": "./assets/images/splash-blank.png",
+            "backgroundColor": "#491b6d"
+          }
+        }
+      ],
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      "expo-video"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "00bdad4a-021c-44b0-a7bc-98dcac1b254f"
+      }
+    }
+  }
+}

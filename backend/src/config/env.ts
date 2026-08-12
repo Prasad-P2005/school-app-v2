@@ -65,8 +65,8 @@ const baseEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
-  // No personal-email default: admins must be configured explicitly. Empty by
-  // default so a misconfiguration grants nobody admin rather than a real person.
+  // Optional extra emails for `npm run seed:admin` to upsert into the `admins`
+  // table. Runtime role checks read that table, not this env var directly.
   ADMIN_EMAILS: z.string().default(''),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),

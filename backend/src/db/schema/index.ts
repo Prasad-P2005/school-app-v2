@@ -1,4 +1,5 @@
 export * from './auth.js';
+export * from './admins.js';
 export * from './parent-details.js';
 export * from './standards.js';
 export * from './student-profiles.js';

@@ -66,6 +66,7 @@ const trustedOrigins = Array.from(
         ? []
         : [
           'edzy://',
+          'edzy-admin://',
           'exp://',
           'http://localhost:8081',
           'http://127.0.0.1:8081',
@@ -257,14 +258,4 @@ export const auth = betterAuth({
   ],
 });
 
-/**
- * Returns true if the given email is configured as an admin via ADMIN_EMAILS.
- * Used by the global auth middleware to assign the ADMIN role to a session.
- */
-export function isAdminEmail(email: string): boolean {
-  const adminEmails = env.ADMIN_EMAILS
-    .split(',')
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-  return adminEmails.includes(email.toLowerCase());
-}
+

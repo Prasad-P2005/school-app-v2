@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { auth } from '../src/auth/auth.js';
 import { db } from '../src/db/index.js';
-import { user } from '../src/db/schema/index.js';
+import { admins, user } from '../src/db/schema/index.js';
 import { logger } from '../src/config/logger.js';
 import { pool } from '../src/config/db.js';
 
@@ -31,6 +31,8 @@ const schema = z.object({
       (value) => !TRIVIAL_PASSWORDS.has(value.toLowerCase()),
       'ADMIN_PASSWORD must not be a trivial/placeholder value',
     ),
+  // Optional extra allowlist emails (comma-separated). Always includes ADMIN_EMAIL.
+  ADMIN_EMAILS: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -43,22 +45,49 @@ if (!parsed.success) {
   process.exit(1);
 }
 const seedEnv = parsed.data;
+const adminEmail = seedEnv.ADMIN_EMAIL.trim().toLowerCase();
 
-const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, seedEnv.ADMIN_EMAIL)).limit(1);
+const allowlistEmails = new Set(
+  [adminEmail, ...seedEnv.ADMIN_EMAILS.split(',')]
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean),
+);
 
-if (existing[0]) {
-  logger.info({ email: seedEnv.ADMIN_EMAIL }, 'Admin user already exists');
-  await pool.end();
-  process.exit(0);
+async function upsertAdminAllowlist(emails: Iterable<string>): Promise<void> {
+  const now = new Date();
+  for (const email of emails) {
+    await db
+      .insert(admins)
+      .values({ email, active: true, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({
+        target: admins.email,
+        set: { active: true, updatedAt: now },
+      });
+  }
+}
+
+const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, adminEmail)).limit(1);
+
+if (!existing[0]) {
+  try {
+    await auth.api.signUpEmail({
+      body: { email: adminEmail, password: seedEnv.ADMIN_PASSWORD, name: seedEnv.ADMIN_NAME },
+    });
+    logger.info({ email: adminEmail }, 'Admin user seeded');
+  } catch (error) {
+    logger.error({ err: error, email: adminEmail }, 'Failed to seed admin user');
+    await pool.end();
+    process.exit(1);
+  }
+} else {
+  logger.info({ email: adminEmail }, 'Admin user already exists');
 }
 
 try {
-  await auth.api.signUpEmail({
-    body: { email: seedEnv.ADMIN_EMAIL, password: seedEnv.ADMIN_PASSWORD, name: seedEnv.ADMIN_NAME },
-  });
-  logger.info({ email: seedEnv.ADMIN_EMAIL }, 'Admin user seeded (ensure this email is in ADMIN_EMAILS)');
+  await upsertAdminAllowlist(allowlistEmails);
+  logger.info({ emails: [...allowlistEmails] }, 'Admin allowlist upserted');
 } catch (error) {
-  logger.error({ err: error, email: seedEnv.ADMIN_EMAIL }, 'Failed to seed admin user');
+  logger.error({ err: error }, 'Failed to upsert admin allowlist');
   await pool.end();
   process.exit(1);
 }
