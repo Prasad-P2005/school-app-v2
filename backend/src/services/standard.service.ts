@@ -3,9 +3,11 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { studentProfiles, subjects, standards } from '../db/schema/index.js';
 import { ConflictError } from '../errors/app-error.js';
+import type { CreateInput } from '../repositories/base.repository.js';
 import { standardRepository } from '../repositories/standard.repository.js';
 import { BaseService } from './base.service.js';
 import { collectSubjectMediaAssets, deleteAssetsBestEffort } from './media-cleanup.service.js';
+import { nextOrder } from './order.util.js';
 
 /**
  * Class deletion guards and cascades. `student_profiles.standard_id` uses
@@ -16,6 +18,12 @@ import { collectSubjectMediaAssets, deleteAssetsBestEffort } from './media-clean
  * content, and their Cloudinary assets are destroyed best-effort.
  */
 class StandardService extends BaseService<typeof standards> {
+  /** New classes are appended at the end; clients never pick the order. */
+  override async create(data: Omit<CreateInput<typeof standards>, 'order'> & { order?: number }) {
+    const order = data.order ?? (await nextOrder(standards, standards.order));
+    return super.create({ ...data, order });
+  }
+
   override async delete(id: string) {
     const [enrolled] = await db
       .select({ userId: studentProfiles.userId })
