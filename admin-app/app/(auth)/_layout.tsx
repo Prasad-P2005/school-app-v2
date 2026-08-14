@@ -14,8 +14,10 @@ export default function AuthLayout() {
       }}>
       {/* Login draws its own centred header / hero — no nav header. */}
       <Stack.Screen name="login" options={{ headerShown: false }} />
-      {/* Admin accounts are seeded/migrated only — no self-serve signup. */}
-      <Stack.Screen name="signup" options={{ href: null, headerShown: false }} />
+      {/* Admin accounts are seeded/migrated only — no self-serve signup. The
+          route is kept unlinked (no screen navigates to it) rather than hidden
+          with `href`, which is a Tabs-only option and invalid on a Stack. */}
+      <Stack.Screen name="signup" options={{ headerShown: false }} />
       {/*
         The reset screens are top-aligned, so they must NOT use `headerTransparent`:
         a transparent header overlays the content and the screen title renders under

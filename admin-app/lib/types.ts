@@ -50,6 +50,7 @@ export interface ChapterDetail extends ChapterSummary {
 export interface TopicImage {
   id: string;
   imageUrl: string;
+  publicId: string | null;
   caption: string | null;
   displayOrder: number;
 }
@@ -67,6 +68,7 @@ export interface TopicDetail {
   title: string;
   explanation: string;
   videoUrl: string | null;
+  videoPublicId: string | null;
   estimatedDuration: number;
   order: number;
   images: TopicImage[];
@@ -281,4 +283,128 @@ export interface Analytics {
   activity: ActivityDay[];
   streak: { current: number; longest: number };
   coverage: SubjectCoverage[];
+}
+
+/* ── Admin content management ─────────────────────────────────────────────── */
+
+/**
+ * A local file chosen via expo-image-picker, ready to be appended to a
+ * `FormData` (`uri` + optional `name`/`mimeType`/`size`).
+ */
+export interface PickedFile {
+  uri: string;
+  name?: string | null;
+  mimeType?: string | null;
+  size?: number | null;
+}
+
+/** What `POST /api/uploads/media` returns for a backend-proxied upload. */
+export interface StoredFile {
+  url: string;
+  publicId: string;
+  resourceType: string;
+  mimetype: string;
+  size: number;
+}
+
+/**
+ * A signed Cloudinary upload ticket from `POST /api/uploads/signature`. The
+ * client POSTs the file straight to `uploadUrl` with these params — large
+ * videos never pass through the backend.
+ */
+export interface UploadTicket {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  folder: string;
+  signature: string;
+  resourceType: 'video' | 'image';
+  uploadUrl: string;
+}
+
+/** Editor payloads for the admin CRUD endpoints (updates are Partial<> of these). */
+export interface StandardInput {
+  name: string;
+  order: number;
+}
+
+export interface SubjectInput {
+  standardId: string;
+  name: string;
+  order: number;
+}
+
+export interface ChapterInput {
+  subjectId: string;
+  title: string;
+  description?: string | null;
+  order: number;
+}
+
+export interface TopicInput {
+  chapterId: string;
+  title: string;
+  explanation: string;
+  videoUrl?: string | null;
+  videoPublicId?: string | null;
+  estimatedDuration: number;
+  order: number;
+}
+
+export interface TopicImageInput {
+  topicId: string;
+  imageUrl: string;
+  publicId?: string | null;
+  caption?: string | null;
+  displayOrder: number;
+}
+
+export interface ActivityInput {
+  topicId: string;
+  text: string;
+  order: number;
+}
+
+export interface TestInput {
+  chapterId: string;
+  title: string;
+}
+
+export interface QuestionInput {
+  testId: string;
+  question: string;
+  explanation?: string | null;
+}
+
+export interface OptionInput {
+  questionId: string;
+  optionText: string;
+  isCorrect?: boolean;
+}
+
+export interface PracticeInput {
+  chapterId: string;
+  title: string;
+  instructions?: string | null;
+}
+
+/** Admin test detail: unlike the student view, keeps explanations + correctness. */
+export interface AdminTestOption {
+  id: string;
+  optionText: string;
+  isCorrect: boolean;
+}
+
+export interface AdminTestQuestion {
+  id: string;
+  question: string;
+  explanation: string | null;
+  options: AdminTestOption[];
+}
+
+export interface AdminTestDetail {
+  id: string;
+  title: string;
+  chapterId: string;
+  questions: AdminTestQuestion[];
 }

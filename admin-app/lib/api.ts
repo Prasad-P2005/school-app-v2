@@ -1,23 +1,41 @@
 import { authClient, clearBearerToken, getBearerToken } from './auth';
 import { API_BASE_URL } from './config';
 import type {
+  ActivityInput,
   AdminStudent,
+  AdminTestDetail,
+  AdminTestOption,
+  AdminTestQuestion,
   Analytics,
   AnswerInput,
   ChapterDetail,
+  ChapterInput,
   ChapterSummary,
+  OptionInput,
   OngoingTopic,
   OnboardingInput,
   ParentDetailsInput,
   Paginated,
+  PickedFile,
   PracticeDetail,
+  PracticeInput,
+  QuestionInput,
   Standard,
+  StandardInput,
+  StoredFile,
   StudentDetailsInput,
   StudentProfile,
   Subject,
+  SubjectInput,
+  TestInput,
   TestDetail,
   TestSubmission,
+  TopicActivity,
   TopicDetail,
+  TopicImage,
+  TopicImageInput,
+  TopicInput,
+  UploadTicket,
 } from './types';
 
 export class ApiError extends Error {
@@ -91,6 +109,119 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   }
 
   return body.data;
+}
+
+/** Derives a filename for a picked asset when the picker gives none. */
+function fileNameOf(file: PickedFile): string {
+  return file.name || file.uri.split('/').pop() || 'upload';
+}
+
+/** The file part of a multipart body: `{ uri, name, type }` on React Native. */
+function formFilePart(file: PickedFile): Parameters<FormData['append']>[1] {
+  return {
+    uri: file.uri,
+    name: fileNameOf(file),
+    type: file.mimeType ?? 'application/octet-stream',
+  } as unknown as Parameters<FormData['append']>[1];
+}
+
+/**
+ * Multipart upload variant of {@link request}: the browser/runtime sets the
+ * `Content-Type` (with the boundary) itself, so it must NOT be preset. Shares
+ * the same auth, 401 and envelope handling as JSON requests.
+ */
+async function requestForm<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  const token = await getBearerToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, { method: 'POST', headers, body: form, signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+    throw new ApiError('Unable to reach the server. Check your network and API URL.', 0);
+  }
+
+  if (res.status === 401) {
+    await clearBearerToken();
+    try {
+      await authClient.signOut();
+    } catch {
+      // Best-effort; clearing the local token already logs the client out.
+    }
+    throw new ApiError('Your session has expired. Please sign in again.', 401);
+  }
+
+  let body: Envelope<T> | null = null;
+  try {
+    body = (await res.json()) as Envelope<T>;
+  } catch {
+    throw new ApiError(`Unexpected response (status ${res.status}).`, res.status);
+  }
+
+  if (!res.ok || !body?.success) {
+    throw new ApiError(body?.message ?? 'Request failed', res.status, body?.errors ?? []);
+  }
+
+  return body.data;
+}
+
+/**
+ * Uploads a file DIRECTLY to Cloudinary using a signed ticket from
+ * `POST /api/uploads/signature`. Uses XMLHttpRequest (not fetch) for upload
+ * progress events — the whole point of the direct path is showing progress for
+ * large videos. Resolves with the `secure_url` + `public_id` to persist.
+ */
+export function uploadDirectToCloudinary(
+  file: PickedFile,
+  ticket: UploadTicket,
+  onProgress?: (fraction: number) => void,
+): Promise<{ url: string; publicId: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', ticket.uploadUrl);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total);
+    };
+
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        let message = 'Cloudinary upload failed.';
+        try {
+          const parsed = JSON.parse(xhr.responseText) as { error?: { message?: string } };
+          message = parsed.error?.message ?? message;
+        } catch {
+          // Keep the generic message.
+        }
+        reject(new ApiError(message, xhr.status));
+        return;
+      }
+      try {
+        const parsed = JSON.parse(xhr.responseText) as { secure_url: string; public_id: string };
+        resolve({ url: parsed.secure_url, publicId: parsed.public_id });
+      } catch {
+        reject(new ApiError('Cloudinary returned an unreadable response.', xhr.status));
+      }
+    };
+
+    xhr.onerror = () => reject(new ApiError('Unable to reach Cloudinary. Check your network.', 0));
+    xhr.onabort = () => {
+      const error = new Error('Upload cancelled');
+      error.name = 'AbortError';
+      reject(error);
+    };
+
+    const form = new FormData();
+    form.append('file', formFilePart(file));
+    form.append('api_key', ticket.apiKey);
+    form.append('timestamp', String(ticket.timestamp));
+    form.append('folder', ticket.folder);
+    form.append('signature', ticket.signature);
+
+    xhr.send(form);
+  });
 }
 
 /**
@@ -235,4 +366,117 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+
+  /* ── Content reads (admin; same shapes as the student views) ───────────── */
+
+  /** Single-resource reads from the generic admin CRUD endpoints. */
+  getAdminSubject: (id: string, opts?: RequestOptions) =>
+    request<Subject>(`/api/subjects/${id}`, opts),
+
+  listAdminSubjects: (standardId: string, opts?: RequestOptions) =>
+    request<{ items: Subject[] }>(`/api/admin/standards/${standardId}/subjects`, opts),
+
+  listAdminChapters: (subjectId: string, opts?: RequestOptions) =>
+    request<{ items: ChapterSummary[] }>(`/api/admin/subjects/${subjectId}/chapters`, opts),
+
+  getAdminChapterDetail: (chapterId: string, opts?: RequestOptions) =>
+    request<ChapterDetail>(`/api/admin/chapters/${chapterId}`, opts),
+
+  getAdminTopicDetail: (topicId: string, opts?: RequestOptions) =>
+    request<TopicDetail>(`/api/admin/topics/${topicId}`, opts),
+
+  getAdminTestDetail: (testId: string, opts?: RequestOptions) =>
+    request<AdminTestDetail>(`/api/admin/tests/${testId}`, opts),
+
+  getAdminPracticeDetail: (practiceId: string, opts?: RequestOptions) =>
+    request<PracticeDetail>(`/api/admin/practices/${practiceId}`, opts),
+
+  /* ── Media uploads ─────────────────────────────────────────────────────── */
+
+  /** Small files (images) go through the backend; it returns the stored URL. */
+  uploadMedia: (file: PickedFile, signal?: AbortSignal) => {
+    const form = new FormData();
+    form.append('file', formFilePart(file));
+    return requestForm<StoredFile>('/api/uploads/media', form, signal);
+  },
+
+  /** Signed ticket for uploading large files (videos) straight to Cloudinary. */
+  getUploadSignature: (resourceType: 'video' | 'image', opts?: RequestOptions) =>
+    request<UploadTicket>('/api/uploads/signature', {
+      ...opts,
+      method: 'POST',
+      body: JSON.stringify({ resourceType }),
+    }),
+
+  /* ── Content CRUD (classes → subjects → units → topics → …) ────────────── */
+
+  createStandard: (payload: StandardInput) =>
+    request<Standard>('/api/standards', { method: 'POST', body: JSON.stringify(payload) }),
+  updateStandard: (id: string, payload: Partial<StandardInput>) =>
+    request<Standard>(`/api/standards/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteStandard: (id: string) =>
+    request<Standard>(`/api/standards/${id}`, { method: 'DELETE' }),
+
+  createSubject: (payload: SubjectInput) =>
+    request<Subject>('/api/subjects', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSubject: (id: string, payload: Partial<SubjectInput>) =>
+    request<Subject>(`/api/subjects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteSubject: (id: string) =>
+    request<Subject>(`/api/subjects/${id}`, { method: 'DELETE' }),
+
+  createChapter: (payload: ChapterInput) =>
+    request<ChapterSummary>('/api/chapters', { method: 'POST', body: JSON.stringify(payload) }),
+  updateChapter: (id: string, payload: Partial<ChapterInput>) =>
+    request<ChapterSummary>(`/api/chapters/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteChapter: (id: string) =>
+    request<ChapterSummary>(`/api/chapters/${id}`, { method: 'DELETE' }),
+
+  createTopic: (payload: TopicInput) =>
+    request<TopicDetail>('/api/topics', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTopic: (id: string, payload: Partial<TopicInput>) =>
+    request<TopicDetail>(`/api/topics/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteTopic: (id: string) =>
+    request<TopicDetail>(`/api/topics/${id}`, { method: 'DELETE' }),
+
+  createTopicImage: (payload: TopicImageInput) =>
+    request<TopicImage>('/api/topic-images', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTopicImage: (id: string, payload: Partial<TopicImageInput>) =>
+    request<TopicImage>(`/api/topic-images/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteTopicImage: (id: string) =>
+    request<TopicImage>(`/api/topic-images/${id}`, { method: 'DELETE' }),
+
+  createActivity: (payload: ActivityInput) =>
+    request<TopicActivity>('/api/activities', { method: 'POST', body: JSON.stringify(payload) }),
+  updateActivity: (id: string, payload: Partial<ActivityInput>) =>
+    request<TopicActivity>(`/api/activities/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteActivity: (id: string) =>
+    request<TopicActivity>(`/api/activities/${id}`, { method: 'DELETE' }),
+
+  createTest: (payload: TestInput) =>
+    request<ChapterDetail['tests'][number]>('/api/tests', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTest: (id: string, payload: Partial<TestInput>) =>
+    request<ChapterDetail['tests'][number]>(`/api/tests/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteTest: (id: string) =>
+    request<ChapterDetail['tests'][number]>(`/api/tests/${id}`, { method: 'DELETE' }),
+
+  createQuestion: (payload: QuestionInput) =>
+    request<AdminTestQuestion>('/api/questions', { method: 'POST', body: JSON.stringify(payload) }),
+  updateQuestion: (id: string, payload: Partial<QuestionInput>) =>
+    request<AdminTestQuestion>(`/api/questions/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteQuestion: (id: string) =>
+    request<AdminTestQuestion>(`/api/questions/${id}`, { method: 'DELETE' }),
+
+  createOption: (payload: OptionInput) =>
+    request<AdminTestOption>('/api/options', { method: 'POST', body: JSON.stringify(payload) }),
+  updateOption: (id: string, payload: Partial<OptionInput>) =>
+    request<AdminTestOption>(`/api/options/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteOption: (id: string) =>
+    request<AdminTestOption>(`/api/options/${id}`, { method: 'DELETE' }),
+
+  createPractice: (payload: PracticeInput) =>
+    request<PracticeDetail>('/api/practices', { method: 'POST', body: JSON.stringify(payload) }),
+  updatePractice: (id: string, payload: Partial<PracticeInput>) =>
+    request<PracticeDetail>(`/api/practices/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deletePractice: (id: string) =>
+    request<PracticeDetail>(`/api/practices/${id}`, { method: 'DELETE' }),
 };

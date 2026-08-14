@@ -1,153 +1,313 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Appear } from '@/components/ui/appear';
+import { ConfirmSheet, FormSheet } from '@/components/ui/form-sheet';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Loading } from '@/components/ui/loading';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Panel } from '@/components/ui/panel';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { Button } from '@/components/ui/button';
 import { UnitCard } from '@/components/ui/unit-card';
-import { Fonts, FontSizes, Radius, Spacing } from '@/constants/theme';
+import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { api, invalidateProfile } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { subjectVisual } from '@/lib/subject-visuals';
 import type { ChapterSummary, Subject } from '@/lib/types';
 
 interface SubjectData {
-  subject: Subject | null;
+  subject: Subject;
   chapters: ChapterSummary[];
-  /** 0-100 for this subject, or null when analytics is unavailable. */
-  percent: number | null;
 }
 
 /**
- * A subject's units.
- *
- * "Unit" is the design's name for what the API calls a chapter — there is no
- * level between subject and chapter in the data. The card shows the chapter's
- * own title so the label stays honest about what opens.
+ * A subject's units — the student app's view with management layered on: edit
+ * or delete the subject from the header, add a unit below. Each unit's own
+ * edit/delete lives on the unit screen, keeping these cards identical to the
+ * student design.
  */
 export default function SubjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const text = useThemeColor({}, 'text');
   const muted = useThemeColor({}, 'muted');
-  const success = useThemeColor({}, 'success');
-  const searchField = useThemeColor({}, 'searchField');
   const tint = useThemeColor({}, 'tint');
+  const iconColor = useThemeColor({}, 'icon');
+  const danger = useThemeColor({}, 'danger');
+  const searchField = useThemeColor({}, 'searchField');
   const { width: windowWidth } = useWindowDimensions();
 
   const fetcher = useCallback(
     async (signal: AbortSignal): Promise<SubjectData> => {
-      const [chapters, me, analytics] = await Promise.all([
-        api.listChapters(id, { signal }),
-        api.getMe({ signal }),
-        api.getAnalytics({ signal }).catch(() => null),
+      const [subject, chapters] = await Promise.all([
+        api.getAdminSubject(id, { signal }),
+        api.listAdminChapters(id, { signal }),
       ]);
-      // There is no "get one subject" endpoint, so the name comes from the list
-      // for the student's standard.
-      const subjects = await api.listSubjects(me.standardId as string, { signal });
-      return {
-        subject: subjects.items.find((s) => s.id === id) ?? null,
-        chapters: chapters.items,
-        percent: analytics?.coverage.find((c) => c.subjectId === id)?.percent ?? null,
-      };
+      return { subject, chapters: chapters.items };
     },
     [id],
   );
 
   const { data, loading, error, refreshing, refetch } = useApi<SubjectData>(fetcher, { enabled: !!id });
 
+  const [unitSheet, setUnitSheet] = useState<'closed' | 'create'>('closed');
+  const [unitTitle, setUnitTitle] = useState('');
+  const [unitDescription, setUnitDescription] = useState('');
+  const [unitOrder, setUnitOrder] = useState('');
+  const [unitError, setUnitError] = useState<string | null>(null);
+  const [unitFormError, setUnitFormError] = useState<string | null>(null);
+  const [savingUnit, setSavingUnit] = useState(false);
+
+  const [subjectSheetOpen, setSubjectSheetOpen] = useState(false);
+  const [subjectName, setSubjectName] = useState('');
+  const [subjectOrder, setSubjectOrder] = useState('');
+  const [subjectFieldError, setSubjectFieldError] = useState<string | null>(null);
+  const [subjectFormError, setSubjectFormError] = useState<string | null>(null);
+  const [savingSubject, setSavingSubject] = useState(false);
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   if (loading) return <Loading label="Loading units…" />;
-  if (error) return <ErrorView message={error} onRetry={() => refetch()} />;
+  if (error || !data) {
+    return <ErrorView message={error ?? 'Subject unavailable.'} onRetry={() => refetch()} />;
+  }
 
-  const subject = data?.subject ?? null;
-  const chapters = data?.chapters ?? [];
-  const percent = data?.percent;
-  const hero = subject ? subjectVisual(subject).hero : null;
+  const { subject, chapters } = data;
+  const hero = subjectVisual(subject).hero;
 
-  // Sized from the window rather than `width: '100%'` + `aspectRatio`: nested
-  // inside the padded body of the screen's scroll view, the percentage never
-  // resolved, so the Image fell back to its intrinsic size (963x564 read as dp)
-  // and rendered as a tall band running off the right edge. Explicit numbers
-  // can't fall back. The ratio comes from the asset so new artwork just works.
+  // Sized from the window rather than `width: '100%'` + `aspectRatio` — see the
+  // comment in the student app's equivalent screen.
   const resolvedHero = hero ? Image.resolveAssetSource(hero) : null;
   const heroRatio = resolvedHero?.height ? resolvedHero.width / resolvedHero.height : 16 / 9;
   const heroWidth = Math.max(0, windowWidth - Spacing.lg * 2);
   const heroHeight = Math.round(heroWidth / heroRatio);
 
+  function openCreateUnit() {
+    setUnitTitle('');
+    setUnitDescription('');
+    setUnitOrder(String(chapters.reduce((max, chapter) => Math.max(max, chapter.order), 0) + 1));
+    setUnitError(null);
+    setUnitFormError(null);
+    setUnitSheet('create');
+  }
+
+  async function handleCreateUnit() {
+    const trimmed = unitTitle.trim();
+    if (!trimmed) {
+      setUnitError('Enter a unit title.');
+      return;
+    }
+    const parsedOrder = Number(unitOrder);
+    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
+      setUnitError('Order must be a positive whole number.');
+      return;
+    }
+    setSavingUnit(true);
+    setUnitFormError(null);
+    try {
+      await api.createChapter({
+        subjectId: subject.id,
+        title: trimmed,
+        description: unitDescription.trim() || null,
+        order: parsedOrder,
+      });
+      setUnitSheet('closed');
+      refetch();
+    } catch (err) {
+      setUnitFormError(err instanceof ApiError ? err.message : 'Could not create the unit.');
+    } finally {
+      setSavingUnit(false);
+    }
+  }
+
+  function openEditSubject() {
+    setSubjectName(subject.name);
+    setSubjectOrder(String(subject.order));
+    setSubjectFieldError(null);
+    setSubjectFormError(null);
+    setSubjectSheetOpen(true);
+  }
+
+  async function handleUpdateSubject() {
+    const trimmed = subjectName.trim();
+    if (!trimmed) {
+      setSubjectFieldError('Enter a subject name.');
+      return;
+    }
+    const parsedOrder = Number(subjectOrder);
+    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
+      setSubjectFieldError('Order must be a positive whole number.');
+      return;
+    }
+    setSavingSubject(true);
+    setSubjectFormError(null);
+    try {
+      await api.updateSubject(subject.id, { name: trimmed, order: parsedOrder });
+      setSubjectSheetOpen(false);
+      refetch();
+    } catch (err) {
+      setSubjectFormError(err instanceof ApiError ? err.message : 'Could not save the subject.');
+    } finally {
+      setSavingSubject(false);
+    }
+  }
+
+  async function handleDeleteSubject() {
+    setDeleteError(null);
+    try {
+      await api.deleteSubject(subject.id);
+      router.back();
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'Could not delete the subject.');
+    }
+  }
+
   return (
-    <Screen bleed refreshing={refreshing} onRefresh={() => {
-            // A pull-to-refresh must bypass the cached profile.
-            invalidateProfile();
-            refetch(true);
-          }}>
-      <ScreenHeader
-        title={subject?.name ?? 'Subject'}
-        titleColor={text}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-      />
+    <>
+      <Screen bleed refreshing={refreshing} onRefresh={() => refetch(true)}>
+        <ScreenHeader
+          title={subject.name}
+          titleColor={text}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/content'))}
+          trailing={
+            <View style={styles.headerActions}>
+              <PressableScale
+                onPress={openEditSubject}
+                scaleTo={0.9}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Edit subject"
+                style={styles.headerButton}>
+                <Icon name="pencil" size={18} color={iconColor} strokeWidth={2} />
+              </PressableScale>
+              <PressableScale
+                onPress={() => { setConfirmDelete(true); setDeleteError(null); }}
+                scaleTo={0.9}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Delete subject"
+                style={styles.headerButton}>
+                <Icon name="trash" size={18} color={danger} strokeWidth={2} />
+              </PressableScale>
+            </View>
+          }
+        />
 
-      <View style={styles.body}>
-        {hero ? (
-          <Image
-            source={hero}
-            style={[styles.hero, { width: heroWidth, height: heroHeight }]}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        ) : null}
-
-        <View style={styles.metaRow}>
-          <View style={[styles.pill, { backgroundColor: searchField }]}>
-            <Icon name="book" size={16} color={tint} strokeWidth={2} />
-            <Text style={[styles.pillLabel, { color: text }]}>
-              {chapters.length} {chapters.length === 1 ? 'Unit' : 'Units'}
-            </Text>
-          </View>
-
-          <View style={[styles.progress, { backgroundColor: searchField }]}>
-            <Text style={[styles.progressLabel, { color: text }]} numberOfLines={1}>
-              Overall progress
-            </Text>
-            <ProgressBar
-              progress={(percent ?? 0) / 100}
-              color={success}
-              trackColor="#ffffff"
-              height={8}
-              style={styles.progressBar}
+        <View style={styles.body}>
+          {hero ? (
+            <Image
+              source={hero}
+              style={[styles.hero, { width: heroWidth, height: heroHeight }]}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
             />
-            <Text style={[styles.progressValue, { color: percent == null ? muted : success }]}>
-              {percent == null ? '—' : `${percent}%`}
-            </Text>
+          ) : null}
+
+          <View style={styles.metaRow}>
+            <View style={[styles.pill, { backgroundColor: searchField }]}>
+              <Icon name="book" size={16} color={tint} strokeWidth={2} />
+              <Text style={[styles.pillLabel, { color: text }]}>
+                {chapters.length} {chapters.length === 1 ? 'Unit' : 'Units'}
+              </Text>
+            </View>
           </View>
+
+          <Text style={[styles.sectionTitle, { color: text }]}>Units</Text>
+
+          {chapters.length === 0 ? (
+            <EmptyState icon="book" title="No units yet" hint="Add the first unit to start adding topics." />
+          ) : (
+            <View style={styles.list}>
+              {chapters.map((chapter, index) => (
+                <Appear key={chapter.id} delay={Math.min(index, 8) * 50}>
+                  <UnitCard
+                    number={index + 1}
+                    title={chapter.title}
+                    meta={chapter.description ?? 'Tap to see topics'}
+                    onPress={() => router.push(`/chapter/${chapter.id}`)}
+                  />
+                </Appear>
+              ))}
+            </View>
+          )}
+
+          <Button title="Add unit" icon="plus" onPress={openCreateUnit} />
         </View>
+      </Screen>
 
-        <Text style={[styles.sectionTitle, { color: text }]}>Units</Text>
+      <FormSheet
+        open={unitSheet === 'create'}
+        title="Add unit"
+        submitLabel="Create"
+        submitting={savingUnit}
+        error={unitFormError}
+        onSubmit={handleCreateUnit}
+        onClose={() => setUnitSheet('closed')}>
+        <Input
+          label="Unit title"
+          value={unitTitle}
+          onChangeText={(value) => { setUnitTitle(value); setUnitError(null); }}
+          placeholder="e.g. Unit 1 — Beginning with Phonics"
+          error={unitError}
+          autoCapitalize="sentences"
+        />
+        <Input
+          label="Description (optional)"
+          value={unitDescription}
+          onChangeText={setUnitDescription}
+          placeholder="Shown under the unit title"
+          multiline
+          style={styles.fieldGap}
+        />
+        <Input
+          label="Order"
+          value={unitOrder}
+          onChangeText={setUnitOrder}
+          keyboardType="number-pad"
+          placeholder="Position among units"
+          style={styles.fieldGap}
+        />
+      </FormSheet>
 
-        {chapters.length === 0 ? (
-          <EmptyState icon="book" title="No units yet" hint="Your school's admin adds content here." />
-        ) : (
-          <View style={styles.list}>
-            {chapters.map((chapter, index) => (
-              <Appear key={chapter.id} delay={Math.min(index, 8) * 50}>
-                <UnitCard
-                  number={index + 1}
-                  title={chapter.title}
-                  meta={chapter.description ?? 'Tap to see topics'}
-                  onPress={() => router.push(`/chapter/${chapter.id}`)}
-                />
-              </Appear>
-            ))}
-          </View>
-        )}
-      </View>
-    </Screen>
+      <FormSheet
+        open={subjectSheetOpen}
+        title="Edit subject"
+        submitting={savingSubject}
+        error={subjectFormError}
+        onSubmit={handleUpdateSubject}
+        onClose={() => setSubjectSheetOpen(false)}>
+        <Input
+          label="Subject name"
+          value={subjectName}
+          onChangeText={(value) => { setSubjectName(value); setSubjectFieldError(null); }}
+          error={subjectFieldError}
+          autoCapitalize="words"
+        />
+        <Input
+          label="Order"
+          value={subjectOrder}
+          onChangeText={setSubjectOrder}
+          keyboardType="number-pad"
+          style={styles.fieldGap}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        open={confirmDelete}
+        title={`Delete ${subject.name}?`}
+        message={deleteError ?? 'This deletes the subject and every unit, topic, image, video, test and practice inside it.'}
+        onConfirm={handleDeleteSubject}
+        onClose={() => setConfirmDelete(false)}
+      />
+    </>
   );
 }
 
@@ -156,6 +316,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
     gap: Spacing.xl,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  headerButton: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   hero: {
     borderRadius: Radius.lg,
@@ -179,27 +352,6 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.caption,
     fontFamily: Fonts.semibold,
   },
-  progress: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    height: 40,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-  },
-  progressLabel: {
-    fontSize: FontSizes.caption,
-    fontFamily: Fonts.regular,
-  },
-  progressBar: {
-    flex: 1,
-  },
-  progressValue: {
-    fontSize: FontSizes.caption,
-    fontFamily: Fonts.semibold,
-  },
   sectionTitle: {
     fontSize: FontSizes.subtitle,
     fontFamily: Fonts.bold,
@@ -207,5 +359,8 @@ const styles = StyleSheet.create({
   list: {
     gap: Spacing.lg,
     marginTop: -Spacing.sm,
+  },
+  fieldGap: {
+    marginTop: Spacing.lg,
   },
 });

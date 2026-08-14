@@ -27,12 +27,16 @@ import IconLogout from '@tabler/icons-react-native/IconLogout';
 import IconMail from '@tabler/icons-react-native/IconMail';
 import IconPencil from '@tabler/icons-react-native/IconPencil';
 import IconPlayerPlayFilled from '@tabler/icons-react-native/IconPlayerPlayFilled';
+import IconPlus from '@tabler/icons-react-native/IconPlus';
 import IconRefresh from '@tabler/icons-react-native/IconRefresh';
 import IconSchool from '@tabler/icons-react-native/IconSchool';
 import IconSearch from '@tabler/icons-react-native/IconSearch';
 import IconShare3 from '@tabler/icons-react-native/IconShare3';
 import IconSparkles from '@tabler/icons-react-native/IconSparkles';
+import IconTrash from '@tabler/icons-react-native/IconTrash';
+import IconUpload from '@tabler/icons-react-native/IconUpload';
 import IconUser from '@tabler/icons-react-native/IconUser';
+import IconVideo from '@tabler/icons-react-native/IconVideo';
 import IconX from '@tabler/icons-react-native/IconX';
 import type { ComponentType } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
@@ -79,6 +83,10 @@ export const ICON_MAP = {
   refresh: IconRefresh,
   sparkles: IconSparkles,
   pencil: IconPencil,
+  plus: IconPlus,
+  trash: IconTrash,
+  upload: IconUpload,
+  video: IconVideo,
   google: IconBrandGoogle,
 } satisfies Record<string, ComponentType<{ size?: number | string; color?: string; strokeWidth?: number | string; style?: StyleProp<ViewStyle> }>>;
 

@@ -1,5 +1,5 @@
 import { Image as ExpoImage } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
@@ -30,8 +30,9 @@ interface TopicData {
 
 type TabKey = 'explanation' | 'video';
 
+/** The topic preview exactly as a student sees it, with an Edit action. */
 export default function TopicDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const insets = useSafeAreaInsets();
 
   const background = useThemeColor({}, 'background');
@@ -43,14 +44,14 @@ export default function TopicDetailScreen() {
   const searchField = useThemeColor({}, 'searchField');
   const warning = useThemeColor({}, 'warning');
 
-  const [tab, setTab] = useState<TabKey>('explanation');
+  const [tabKey, setTabKey] = useState<TabKey>(tab === 'video' ? 'video' : 'explanation');
 
   const fetcher = useCallback(
     async (signal: AbortSignal): Promise<TopicData> => {
-      const topic = await api.getTopicDetail(id, { signal });
+      const topic = await api.getAdminTopicDetail(id, { signal });
       // Best-effort: the star is decoration, and a topic still reads fine
       // without knowing which unit it belongs to.
-      const chapter = await api.getChapterDetail(topic.chapterId, { signal }).catch(() => null);
+      const chapter = await api.getAdminChapterDetail(topic.chapterId, { signal }).catch(() => null);
       return { topic, unit: chapter?.order ?? null };
     },
     [id],
@@ -58,15 +59,8 @@ export default function TopicDetailScreen() {
 
   const { data, loading, error, refetch } = useApi<TopicData>(fetcher, { enabled: !!id });
 
-  // Record the visit for the Continue-learning card and the analytics tab.
-  // Deliberately fire-and-forget: this must never block the render or surface an
-  // error to the student — a dropped view costs one cell in the activity heatmap
-  // and nothing else. The server de-duplicates repeat views of the same topic
-  // within a short window, so re-mounting this screen won't inflate the stats.
-  useEffect(() => {
-    if (!id) return;
-    api.recordTopicView(id).catch(() => {});
-  }, [id]);
+  // Returning from the editor must show the saved topic, not the cached one.
+  useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
   if (loading) return <Loading label="Loading topic…" />;
   if (error || !data) {
@@ -93,7 +87,7 @@ export default function TopicDetailScreen() {
   ];
   // Guards against a stale selection: tapping through to a topic with no video
   // while 'video' is still selected must not render an empty page.
-  const active: TabKey = tabs.some((t) => t.key === tab) ? tab : 'explanation';
+  const active: TabKey = tabs.some((t) => t.key === tabKey) ? tabKey : 'explanation';
 
   return (
     <View style={[styles.root, { backgroundColor: background }]}>
@@ -116,6 +110,14 @@ export default function TopicDetailScreen() {
           </Text>
 
           {unit ? <UnitStar number={unit} /> : <View style={styles.starSpacer} />}
+          <Pressable
+            onPress={() => router.push(`/edit-topic?id=${topic.id}`)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Edit topic"
+            style={styles.edit}>
+            <Icon name="pencil" size={18} color={text} strokeWidth={2.2} />
+          </Pressable>
         </View>
 
         {tabs.length > 1 ? (
@@ -129,7 +131,7 @@ export default function TopicDetailScreen() {
                 activeFg={onTint}
                 idleBg={searchField}
                 idleFg={text}
-                onPress={() => setTab(item.key)}
+                onPress={() => setTabKey(item.key)}
               />
             ))}
           </View>
@@ -407,6 +409,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: -Spacing.md,
+  },
+  edit: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -Spacing.md,
   },
   title: {
     flex: 1,

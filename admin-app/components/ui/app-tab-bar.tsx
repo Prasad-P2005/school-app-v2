@@ -12,6 +12,7 @@ import { PressableScale } from './pressable-scale';
 const TAB_ICONS: Record<string, IconName> = {
   index: 'home',
   students: 'list',
+  content: 'book',
   profile: 'user',
 };
 
