@@ -53,7 +53,6 @@ export default function ContentScreen() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [name, setName] = useState('');
-  const [order, setOrder] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -64,7 +63,6 @@ export default function ContentScreen() {
 
   function openCreate() {
     setName('');
-    setOrder(String(nextOrder(subjects)));
     setFieldError(null);
     setFormError(null);
     setSheetOpen(true);
@@ -77,15 +75,11 @@ export default function ContentScreen() {
       setFieldError('Enter a subject name.');
       return;
     }
-    const parsedOrder = Number(order);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
-      setFieldError('Order must be a positive whole number.');
-      return;
-    }
     setSaving(true);
     setFormError(null);
     try {
-      await api.createSubject({ standardId: selectedStandardId, name: trimmed, order: parsedOrder });
+      // No `order` — the server appends the new subject at the end.
+      await api.createSubject({ standardId: selectedStandardId, name: trimmed });
       setSheetOpen(false);
       refetch();
     } catch (err) {
@@ -183,21 +177,9 @@ export default function ContentScreen() {
           error={fieldError}
           autoCapitalize="words"
         />
-        <Input
-          label="Order"
-          value={order}
-          onChangeText={setOrder}
-          keyboardType="number-pad"
-          placeholder="Position among subjects"
-          style={styles.orderField}
-        />
       </FormSheet>
     </>
   );
-}
-
-function nextOrder(subjects: Subject[]): number {
-  return subjects.reduce((max, subject) => Math.max(max, subject.order), 0) + 1;
 }
 
 const styles = StyleSheet.create({
@@ -264,8 +246,5 @@ const styles = StyleSheet.create({
   addLabel: {
     fontSize: FontSizes.small,
     fontFamily: Fonts.semibold,
-  },
-  orderField: {
-    marginTop: Spacing.lg,
   },
 });

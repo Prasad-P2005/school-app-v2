@@ -182,8 +182,17 @@ export function uploadDirectToCloudinary(
     const xhr = new XMLHttpRequest();
     xhr.open('POST', ticket.uploadUrl);
 
+    // Progress events fire many times a second on fast connections — each one
+    // re-renders the upload screen, so emit at most ~50 updates (or on
+    // completion) to keep the JS thread idle for the actual upload work.
+    let lastReported = 0;
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total);
+      if (!event.lengthComputable || !onProgress) return;
+      const fraction = event.loaded / event.total;
+      if (fraction - lastReported >= 0.02 || fraction >= 1) {
+        lastReported = fraction;
+        onProgress(fraction);
+      }
     };
 
     xhr.onload = () => {

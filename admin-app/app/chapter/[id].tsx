@@ -51,7 +51,6 @@ export default function ChapterDetailScreen() {
   const [unitSheetOpen, setUnitSheetOpen] = useState(false);
   const [unitTitle, setUnitTitle] = useState('');
   const [unitDescription, setUnitDescription] = useState('');
-  const [unitOrder, setUnitOrder] = useState('');
   const [unitError, setUnitError] = useState<string | null>(null);
   const [unitFormError, setUnitFormError] = useState<string | null>(null);
   const [savingUnit, setSavingUnit] = useState(false);
@@ -80,7 +79,6 @@ export default function ChapterDetailScreen() {
   function openEditUnit() {
     setUnitTitle(chapter?.title ?? '');
     setUnitDescription(chapter?.description ?? '');
-    setUnitOrder(String(chapter?.order ?? 1));
     setUnitError(null);
     setUnitFormError(null);
     setUnitSheetOpen(true);
@@ -93,18 +91,13 @@ export default function ChapterDetailScreen() {
       setUnitError('Enter a unit title.');
       return;
     }
-    const parsedOrder = Number(unitOrder);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
-      setUnitError('Order must be a positive whole number.');
-      return;
-    }
     setSavingUnit(true);
     setUnitFormError(null);
     try {
+      // No `order` — editing never moves the unit.
       await api.updateChapter(chapter.id, {
         title: trimmed,
         description: unitDescription.trim() || null,
-        order: parsedOrder,
       });
       setUnitSheetOpen(false);
       refetch();
@@ -309,13 +302,6 @@ export default function ChapterDetailScreen() {
           value={unitDescription}
           onChangeText={setUnitDescription}
           multiline
-          style={styles.fieldGap}
-        />
-        <Input
-          label="Order"
-          value={unitOrder}
-          onChangeText={setUnitOrder}
-          keyboardType="number-pad"
           style={styles.fieldGap}
         />
       </FormSheet>

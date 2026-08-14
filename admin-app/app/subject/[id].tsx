@@ -60,14 +60,12 @@ export default function SubjectScreen() {
   const [unitSheet, setUnitSheet] = useState<'closed' | 'create'>('closed');
   const [unitTitle, setUnitTitle] = useState('');
   const [unitDescription, setUnitDescription] = useState('');
-  const [unitOrder, setUnitOrder] = useState('');
   const [unitError, setUnitError] = useState<string | null>(null);
   const [unitFormError, setUnitFormError] = useState<string | null>(null);
   const [savingUnit, setSavingUnit] = useState(false);
 
   const [subjectSheetOpen, setSubjectSheetOpen] = useState(false);
   const [subjectName, setSubjectName] = useState('');
-  const [subjectOrder, setSubjectOrder] = useState('');
   const [subjectFieldError, setSubjectFieldError] = useState<string | null>(null);
   const [subjectFormError, setSubjectFormError] = useState<string | null>(null);
   const [savingSubject, setSavingSubject] = useState(false);
@@ -93,7 +91,6 @@ export default function SubjectScreen() {
   function openCreateUnit() {
     setUnitTitle('');
     setUnitDescription('');
-    setUnitOrder(String(chapters.reduce((max, chapter) => Math.max(max, chapter.order), 0) + 1));
     setUnitError(null);
     setUnitFormError(null);
     setUnitSheet('create');
@@ -105,19 +102,14 @@ export default function SubjectScreen() {
       setUnitError('Enter a unit title.');
       return;
     }
-    const parsedOrder = Number(unitOrder);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
-      setUnitError('Order must be a positive whole number.');
-      return;
-    }
     setSavingUnit(true);
     setUnitFormError(null);
     try {
+      // No `order` — the server appends the new unit at the end.
       await api.createChapter({
         subjectId: subject.id,
         title: trimmed,
         description: unitDescription.trim() || null,
-        order: parsedOrder,
       });
       setUnitSheet('closed');
       refetch();
@@ -130,7 +122,6 @@ export default function SubjectScreen() {
 
   function openEditSubject() {
     setSubjectName(subject.name);
-    setSubjectOrder(String(subject.order));
     setSubjectFieldError(null);
     setSubjectFormError(null);
     setSubjectSheetOpen(true);
@@ -142,15 +133,11 @@ export default function SubjectScreen() {
       setSubjectFieldError('Enter a subject name.');
       return;
     }
-    const parsedOrder = Number(subjectOrder);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
-      setSubjectFieldError('Order must be a positive whole number.');
-      return;
-    }
     setSavingSubject(true);
     setSubjectFormError(null);
     try {
-      await api.updateSubject(subject.id, { name: trimmed, order: parsedOrder });
+      // No `order` — renaming never moves the subject.
+      await api.updateSubject(subject.id, { name: trimmed });
       setSubjectSheetOpen(false);
       refetch();
     } catch (err) {
@@ -267,14 +254,6 @@ export default function SubjectScreen() {
           multiline
           style={styles.fieldGap}
         />
-        <Input
-          label="Order"
-          value={unitOrder}
-          onChangeText={setUnitOrder}
-          keyboardType="number-pad"
-          placeholder="Position among units"
-          style={styles.fieldGap}
-        />
       </FormSheet>
 
       <FormSheet
@@ -290,13 +269,6 @@ export default function SubjectScreen() {
           onChangeText={(value) => { setSubjectName(value); setSubjectFieldError(null); }}
           error={subjectFieldError}
           autoCapitalize="words"
-        />
-        <Input
-          label="Order"
-          value={subjectOrder}
-          onChangeText={setSubjectOrder}
-          keyboardType="number-pad"
-          style={styles.fieldGap}
         />
       </FormSheet>
 

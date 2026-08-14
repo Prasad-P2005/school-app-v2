@@ -66,7 +66,6 @@ export default function EditTopicScreen() {
 
   const [title, setTitle] = useState('');
   const [duration, setDuration] = useState('');
-  const [order, setOrder] = useState('');
   const [explanation, setExplanation] = useState('');
   const [explainMode, setExplainMode] = useState<'edit' | 'preview'>('edit');
   const [videoUrl, setVideoUrl] = useState('');
@@ -87,7 +86,6 @@ export default function EditTopicScreen() {
     if (!topic) return;
     setTitle(topic.title);
     setDuration(String(topic.estimatedDuration));
-    setOrder(String(topic.order));
     setExplanation(topic.explanation);
     setVideoUrl(topic.videoUrl ?? '');
     setVideoPublicId(topic.videoPublicId ?? null);
@@ -96,17 +94,8 @@ export default function EditTopicScreen() {
     setActivities(topic.activities.map((activity) => ({ id: activity.id, text: activity.text })));
   }, [topic]);
 
-  // Create mode: default the order to "next" once we know the unit's topics.
-  const chapterFetcher = useCallback(
-    (signal: AbortSignal) => api.getAdminChapterDetail(chapterId as string, { signal }),
-    [chapterId],
-  );
-  const { data: chapter } = useApi(chapterFetcher, { enabled: !!chapterId && !editing });
-  useEffect(() => {
-    if (chapter && !order) {
-      setOrder(String(chapter.topics.reduce((max, t) => Math.max(max, t.order), 0) + 1));
-    }
-  }, [chapter, order]);
+  // The topic's position is server-managed: a new topic is appended after the
+  // unit's existing ones, and the admin can never reshuffle them.
 
   async function pickVideo() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'] });
@@ -177,8 +166,6 @@ export default function EditTopicScreen() {
     if (!explanation.trim()) errors.explanation = 'Enter an explanation (Markdown).';
     const parsedDuration = Number(duration);
     if (!Number.isInteger(parsedDuration) || parsedDuration < 1) errors.duration = 'Minutes must be a positive whole number.';
-    const parsedOrder = Number(order);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) errors.order = 'Order must be a positive whole number.';
     if (videoUrl.trim() && !/^https?:\/\//.test(videoUrl.trim())) errors.videoUrl = 'Videos must be an uploaded file or an http(s) URL.';
     setFieldErrors(errors);
     return Object.values(errors).every((value) => !value);
@@ -190,7 +177,6 @@ export default function EditTopicScreen() {
     setFormError(null);
     try {
       const parsedDuration = Number(duration);
-      const parsedOrder = Number(order);
       const nextVideoUrl = videoUrl.trim() || null;
       const nextVideoPublicId = nextVideoUrl ? videoPublicId : null;
 
@@ -200,7 +186,6 @@ export default function EditTopicScreen() {
           title: title.trim(),
           explanation,
           estimatedDuration: parsedDuration,
-          order: parsedOrder,
         };
         // Only send the video fields when they changed: a seeded `local:` URL is
         // not a valid http(s) URL and must not be re-validated on the server.
@@ -217,7 +202,6 @@ export default function EditTopicScreen() {
           videoUrl: nextVideoUrl,
           videoPublicId: nextVideoPublicId,
           estimatedDuration: parsedDuration,
-          order: parsedOrder,
         });
         topicId = created.id;
       }
@@ -292,24 +276,13 @@ export default function EditTopicScreen() {
               error={fieldErrors.title}
               autoCapitalize="sentences"
             />
-            <View style={styles.fieldRow}>
-              <Input
-                label="Minutes"
-                value={duration}
-                onChangeText={setDuration}
-                keyboardType="number-pad"
-                error={fieldErrors.duration}
-                style={styles.fieldRowItem}
-              />
-              <Input
-                label="Order"
-                value={order}
-                onChangeText={setOrder}
-                keyboardType="number-pad"
-                error={fieldErrors.order}
-                style={styles.fieldRowItem}
-              />
-            </View>
+            <Input
+              label="Minutes"
+              value={duration}
+              onChangeText={setDuration}
+              keyboardType="number-pad"
+              error={fieldErrors.duration}
+            />
           </Panel>
 
           <Panel title="Explanation">
@@ -339,42 +312,6 @@ export default function EditTopicScreen() {
                   <Text style={[styles.previewEmpty, { color: muted }]}>Nothing to preview yet.</Text>
                 )}
               </View>
-            )}
-          </Panel>
-
-          <Panel title="Video">
-            {videoUploading ? (
-              <View style={styles.progressWrap}>
-                <Text style={[styles.progressLabel, { color: text }]}>Uploading video…</Text>
-                <ProgressBar progress={videoProgress} color={tint} height={8} />
-              </View>
-            ) : (
-              <>
-                <Input
-                  label="Video URL (or upload below)"
-                  value={videoUrl}
-                  onChangeText={(value) => setVideoUrl(value)}
-                  error={fieldErrors.videoUrl}
-                  placeholder="https://…"
-                />
-                <View style={styles.videoActions}>
-                  <Button title="Upload video" icon="upload" variant="secondary" onPress={pickVideo} size="sm" />
-                  {videoUrl ? (
-                    <Button
-                      title="Remove"
-                      icon="trash"
-                      variant="ghost"
-                      onPress={() => { setVideoUrl(''); setVideoPublicId(null); }}
-                      size="sm"
-                    />
-                  ) : null}
-                </View>
-                {videoUrl && /^https?:\/\//.test(videoUrl) ? (
-                  <Text style={[styles.videoHint, { color: muted }]} numberOfLines={1}>
-                    {videoUrl}
-                  </Text>
-                ) : null}
-              </>
             )}
           </Panel>
 
@@ -432,6 +369,42 @@ export default function EditTopicScreen() {
               </View>
             )}
             <Button title="Add images" icon="plus" variant="secondary" size="sm" onPress={pickImages} style={styles.panelButton} />
+          </Panel>
+
+          <Panel title="Video">
+            {videoUploading ? (
+              <View style={styles.progressWrap}>
+                <Text style={[styles.progressLabel, { color: text }]}>Uploading video…</Text>
+                <ProgressBar progress={videoProgress} color={tint} height={8} />
+              </View>
+            ) : (
+              <>
+                <Input
+                  label="Video URL (or upload below)"
+                  value={videoUrl}
+                  onChangeText={(value) => setVideoUrl(value)}
+                  error={fieldErrors.videoUrl}
+                  placeholder="https://…"
+                />
+                <View style={styles.videoActions}>
+                  <Button title="Upload video" icon="upload" variant="secondary" onPress={pickVideo} size="sm" />
+                  {videoUrl ? (
+                    <Button
+                      title="Remove"
+                      icon="trash"
+                      variant="ghost"
+                      onPress={() => { setVideoUrl(''); setVideoPublicId(null); }}
+                      size="sm"
+                    />
+                  ) : null}
+                </View>
+                {videoUrl && /^https?:\/\//.test(videoUrl) ? (
+                  <Text style={[styles.videoHint, { color: muted }]} numberOfLines={1}>
+                    {videoUrl}
+                  </Text>
+                ) : null}
+              </>
+            )}
           </Panel>
 
           <Panel title="Activities" subtitle="The “What We Will Learn?” checklist">

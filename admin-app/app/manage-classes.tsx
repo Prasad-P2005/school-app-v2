@@ -35,7 +35,6 @@ export default function ManageClassesScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Standard | null>(null);
   const [name, setName] = useState('');
-  const [order, setOrder] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,7 +45,6 @@ export default function ManageClassesScreen() {
   function openCreate() {
     setEditing(null);
     setName('');
-    setOrder(String(nextOrder(standards)));
     setFieldError(null);
     setFormError(null);
     setFormOpen(true);
@@ -55,7 +53,6 @@ export default function ManageClassesScreen() {
   function openEdit(standard: Standard) {
     setEditing(standard);
     setName(standard.name);
-    setOrder(String(standard.order));
     setFieldError(null);
     setFormError(null);
     setFormOpen(true);
@@ -67,16 +64,13 @@ export default function ManageClassesScreen() {
       setFieldError('Enter a class name.');
       return;
     }
-    const parsedOrder = Number(order);
-    if (!Number.isInteger(parsedOrder) || parsedOrder < 1) {
-      setFieldError('Order must be a positive whole number.');
-      return;
-    }
     setSaving(true);
     setFormError(null);
     try {
-      if (editing) await api.updateStandard(editing.id, { name: trimmed, order: parsedOrder });
-      else await api.createStandard({ name: trimmed, order: parsedOrder });
+      // No `order` — the server appends new classes at the end and never
+      // lets a client move an existing one.
+      if (editing) await api.updateStandard(editing.id, { name: trimmed });
+      else await api.createStandard({ name: trimmed });
       setFormOpen(false);
       refetch();
     } catch (err) {
@@ -168,14 +162,6 @@ export default function ManageClassesScreen() {
           error={fieldError}
           autoCapitalize="words"
         />
-        <Input
-          label="Order"
-          value={order}
-          onChangeText={setOrder}
-          keyboardType="number-pad"
-          placeholder="Position among classes"
-          style={styles.fieldGap}
-        />
       </FormSheet>
 
       <ConfirmSheet
@@ -187,10 +173,6 @@ export default function ManageClassesScreen() {
       />
     </Screen>
   );
-}
-
-function nextOrder(standards: Standard[]): number {
-  return standards.reduce((max, standard) => Math.max(max, standard.order), 0) + 1;
 }
 
 const styles = StyleSheet.create({

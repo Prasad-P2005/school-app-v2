@@ -322,23 +322,24 @@ export interface UploadTicket {
   uploadUrl: string;
 }
 
-/** Editor payloads for the admin CRUD endpoints (updates are Partial<> of these). */
+/**
+ * Editor payloads for the admin CRUD endpoints (updates are Partial<> of these).
+ * None of them carry `order` — the server assigns it (new content is appended
+ * at the end) and never lets a client reorder existing content.
+ */
 export interface StandardInput {
   name: string;
-  order: number;
 }
 
 export interface SubjectInput {
   standardId: string;
   name: string;
-  order: number;
 }
 
 export interface ChapterInput {
   subjectId: string;
   title: string;
   description?: string | null;
-  order: number;
 }
 
 export interface TopicInput {
@@ -348,7 +349,6 @@ export interface TopicInput {
   videoUrl?: string | null;
   videoPublicId?: string | null;
   estimatedDuration: number;
-  order: number;
 }
 
 export interface TopicImageInput {
