@@ -90,6 +90,10 @@ export const Colors = {
     dangerSoft: '#fef6f4',
     /** Warm cream backing the onboarding hero illustration. */
     heroWash: '#fff3e8',
+    // Branded header chips (the class picker) sit on the fixed plum band, so
+    // these stay identical in light and dark — never theme them.
+    headerChip: 'rgba(255,255,255,0.22)',
+    headerChipBorder: 'rgba(255,255,255,0.38)',
 
     // — App-shell surfaces (home) —
     /** Pale lavender fill of the search field. */
@@ -145,6 +149,8 @@ export const Colors = {
     stepInactive: '#4a3d57',
     dangerSoft: '#2e1a1c',
     heroWash: '#241a2e',
+    headerChip: 'rgba(255,255,255,0.22)',
+    headerChipBorder: 'rgba(255,255,255,0.38)',
 
     // — App-shell surfaces (home) — deep equivalents of the light washes.
     searchField: '#2a2233',

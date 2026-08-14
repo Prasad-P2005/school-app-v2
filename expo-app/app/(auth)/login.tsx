@@ -12,7 +12,7 @@ import { Fonts, FontSizes, Spacing } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { authClient } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
-import { clearPendingOAuthSignup } from '@/lib/pending-oauth-signup';
+import { clearPendingOAuthSignup, setPendingOAuthSignup } from '@/lib/pending-oauth-signup';
 import { clearPendingPassword } from '@/lib/pending-password';
 
 const HERO = require('@/assets/images/hero-onboarding.png');
@@ -69,29 +69,27 @@ export default function LoginScreen() {
   async function handleSocial(provider: 'google') {
     setFormError(null);
     clearPendingPassword();
-    clearPendingOAuthSignup();
+    setPendingOAuthSignup();
     setSocialLoading(provider);
     try {
-      // No requestSignUp: backend disableImplicitSignUp blocks OAuth registration
-      // from the login screen. New Google users must use Sign Up.
-      const { error } = await authClient.signIn.social({ provider, callbackURL: '/' });
+      // Allow first-time Google users to sign up directly from login. The backend
+      // Google provider uses disableImplicitSignUp, so requestSignUp is required.
+      // After OAuth resolves, the root gate routes the session through the
+      // password screen; existing Google users with a password continue to tabs.
+      const { error } = await authClient.signIn.social({
+        provider,
+        callbackURL: '/',
+        requestSignUp: true,
+      });
       if (error) {
-        const message = error.message ?? '';
-        const normalized = message.toLowerCase();
-        if (
-          normalized.includes('signup disabled') ||
-          normalized.includes('sign up disabled') ||
-          normalized.includes('sign-up disabled')
-        ) {
-          setFormError('No account found for this Google email. Sign up first.');
-        } else {
-          setFormError(
-            message ||
-              'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
-          );
-        }
+        clearPendingOAuthSignup();
+        setFormError(
+          error.message ??
+            'Make sure the provider is configured on the backend (GOOGLE_CLIENT_ID / GITHUB_CLIENT_ID).',
+        );
       }
     } catch {
+      clearPendingOAuthSignup();
       setFormError('Unable to reach the auth server. Check your network and API URL.');
     } finally {
       setSocialLoading(null);

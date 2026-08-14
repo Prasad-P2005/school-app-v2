@@ -193,13 +193,18 @@ export const auth = betterAuth({
     // device, so the attacker keeps access and the reset remediates nothing.
     revokeSessionsOnPasswordReset: true,
   },
-  // Seeded admin credential users must be linkable to Google on first OAuth
-  // login. Trust Google so account linking is not blocked when the local row
-  // was created by seed (emailVerified may still be false until seed marks it).
+  // Seeded admin credential users and email/password student signups must be
+  // linkable to Google on first OAuth login. Trusting Google alone is no longer
+  // enough: Better Auth now also requires the local row's emailVerified to be
+  // true by default, and email/password signup leaves it false. Google is a
+  // trusted provider and always returns a verified email, so we opt out of the
+  // local-verification gate to let the link proceed (Better Auth then promotes
+  // the local row to emailVerified true).
   account: {
     accountLinking: {
       enabled: true,
       trustedProviders: ['google'],
+      requireLocalEmailVerified: false,
     },
   },
   session: {

@@ -1,6 +1,7 @@
 import { authClient, clearBearerToken, getBearerToken } from './auth';
 import { API_BASE_URL } from './config';
 import type {
+  AdminStudent,
   Analytics,
   AnswerInput,
   ChapterDetail,
@@ -8,6 +9,7 @@ import type {
   OngoingTopic,
   OnboardingInput,
   ParentDetailsInput,
+  Paginated,
   PracticeDetail,
   Standard,
   StudentDetailsInput,
@@ -217,6 +219,12 @@ export const api = {
     request<OngoingTopic | null>('/api/student/progress/ongoing', opts),
 
   getAnalytics: (opts?: RequestOptions) => request<Analytics>('/api/student/analytics', opts),
+
+  listAdminStandards: (opts?: RequestOptions) =>
+    request<Paginated<Standard>>('/api/standards?limit=100', opts),
+
+  listAdminStudents: (opts?: RequestOptions) =>
+    request<{ items: AdminStudent[] }>('/api/admin/students', opts),
 
   getPasswordStatus: (opts?: RequestOptions) =>
     request<{ hasPassword: boolean }>('/api/account/password', opts),

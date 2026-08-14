@@ -34,6 +34,17 @@ export default function PasswordScreen() {
     async function resolve() {
       try {
         const status = await api.getPasswordStatus();
+
+        // A Google login/signup can land here before we know whether a password
+        // exists. Existing accounts already have a credential password and should
+        // continue to the app; only new OAuth accounts need the setup form.
+        if (active && getPendingOAuthSignup() && status.hasPassword) {
+          clearPendingOAuthSignup();
+          clearPendingPassword();
+          router.replace('/(tabs)');
+          return;
+        }
+
         if (active) setHasPassword(status.hasPassword);
       } catch {
         if (active) setFormError('Could not load your password settings.');

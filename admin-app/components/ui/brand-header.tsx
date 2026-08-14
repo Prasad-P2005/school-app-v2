@@ -19,6 +19,8 @@ interface BrandHeaderProps {
   compact?: boolean;
   /** Extra content under the title — an avatar block, chips, a search field. */
   children?: ReactNode;
+  /** Control rendered at the top-right, above the title (a compact picker). */
+  trailing?: ReactNode;
 }
 
 /**
@@ -26,7 +28,7 @@ interface BrandHeaderProps {
  * backdrop so the tabs read as one shell; `slice` keeps the blob shapes intact
  * when a tall status bar stretches the band.
  */
-export function BrandHeader({ title, subtitle, compact = false, children }: BrandHeaderProps) {
+export function BrandHeader({ title, subtitle, compact = false, children, trailing }: BrandHeaderProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tint = useThemeColor({}, 'tint');
@@ -45,6 +47,13 @@ export function BrandHeader({ title, subtitle, compact = false, children }: Bran
         preserveAspectRatio="xMidYMax slice"
         style={styles.backdrop}
       />
+
+      {trailing ? (
+        <View style={styles.navRow}>
+          <View style={styles.navSpacer} />
+          {trailing}
+        </View>
+      ) : null}
 
       <Text style={[styles.title, compact ? styles.titleCompact : null, { color: onTint }]}>
         {title}
@@ -76,6 +85,15 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.xs,
+  },
+  navSpacer: {
+    width: 32,
   },
   title: {
     fontSize: FontSizes.display,

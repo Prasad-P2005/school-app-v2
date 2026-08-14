@@ -155,6 +155,42 @@ export interface StudentProfile {
   onboarding: Onboarding;
 }
 
+export interface AdminStudentParent {
+  name: string | null;
+  relationship: string | null;
+  email: string | null;
+  mobile: string | null;
+  altContact: string | null;
+  verified: boolean;
+}
+
+export interface AdminStudent {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  emailVerified: boolean;
+  createdAt: string;
+  standardId: string;
+  standardName: string | null;
+  standardOrder: number | null;
+  fullName: string | null;
+  dob: string | null;
+  gender: string | null;
+  schoolName: string | null;
+  section: string | null;
+  rollNumber: string | null;
+  parent: AdminStudentParent | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  totalPages: number;
+  page: number;
+  limit: number;
+}
+
 export interface StudentDetailsInput {
   standardId: string;
   fullName: string;

@@ -4,7 +4,7 @@
 
 Added account-password management so Better Auth users can have both Google OAuth and email/password login methods on the same user.
 
-- **Students who sign up with Google are prompted to set a password immediately after OAuth completes.** The signup form's password field is optional and only prefills the setup screen; the setup screen itself requires a password before the student reaches the tabs.
+- **Students can sign up with Google directly from the login screen.** `signIn.social` now passes `requestSignUp: true` there, so first-time OAuth users no longer have to visit the signup page. The same password setup screen is used after OAuth; existing Google users who already have a password are redirected straight to tabs.
 - **Students can set a first password or change an existing password** from the profile screen.
 - **Admins can change an existing password** from the profile screen. Admins do not get a set-password prompt because admin accounts are seeded with credentials, not self-serve signed up.
 - The backend exposes a small account-password API shared by both apps.
@@ -23,7 +23,7 @@ Better Auth's `setPassword` endpoint is server-only, so the backend wraps it in 
 - `expo-app/app/password.tsx` — set/change password screen
 - `expo-app/app/_layout.tsx` — register screen + route first-time OAuth signup to password setup
 - `expo-app/app/(auth)/signup.tsx` — optional Google password prefill + setup flag
-- `expo-app/app/(auth)/login.tsx` — clear stale OAuth setup state on non-Google login
+- `expo-app/app/(auth)/login.tsx` — Google login now allows first-time signup and routes through password setup when needed
 - `expo-app/app/(tabs)/profile.tsx` — password action
 - `admin-app/lib/api.ts` — password API helpers
 - `admin-app/app/password.tsx` — change password screen
