@@ -1,16 +1,16 @@
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RichContent } from '@/components/rich-content';
 import { ErrorView } from '@/components/ui/error-view';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { TopicVideoPlayer } from '@/components/ui/topic-video-player';
 import { UnitStar } from '@/components/ui/unit-card';
 import { accentFor, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
@@ -19,7 +19,7 @@ import { loadDoneActivities, saveDoneActivities } from '@/lib/activity-progress'
 import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/config';
 import { formatDuration } from '@/lib/format';
-import { resolveTopicVideo, type TopicVideo } from '@/lib/local-videos';
+import { resolveTopicVideo } from '@/lib/local-videos';
 import type { TopicActivity, TopicDetail } from '@/lib/types';
 
 interface TopicData {
@@ -31,7 +31,7 @@ interface TopicData {
 type TabKey = 'explanation' | 'video';
 
 export default function TopicDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const insets = useSafeAreaInsets();
 
   const background = useThemeColor({}, 'background');
@@ -43,7 +43,7 @@ export default function TopicDetailScreen() {
   const searchField = useThemeColor({}, 'searchField');
   const warning = useThemeColor({}, 'warning');
 
-  const [tab, setTab] = useState<TabKey>('explanation');
+  const [tab, setTab] = useState<TabKey>(tabParam === 'video' ? 'video' : 'explanation');
 
   const fetcher = useCallback(
     async (signal: AbortSignal): Promise<TopicData> => {
@@ -183,30 +183,6 @@ export default function TopicDetailScreen() {
         </View>
       </ScrollView>
     </View>
-  );
-}
-
-/**
- * Plays the topic's clip inline with the platform's own controls.
- *
- * Its own component so `useVideoPlayer` runs only when there is something to
- * play — the screen returns early while loading, so the hook can't live up
- * there, and creating a player for every topic would be wasteful anyway.
- */
-function TopicVideoPlayer({ video, background }: { video: TopicVideo; background: string }) {
-  const player = useVideoPlayer(video.source, (instance) => {
-    instance.loop = false;
-  });
-
-  return (
-    <VideoView
-      player={player}
-      style={[styles.player, { backgroundColor: background }]}
-      contentFit="contain"
-      nativeControls
-      allowsFullscreen
-      allowsPictureInPicture={false}
-    />
   );
 }
 
@@ -441,14 +417,6 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
-  },
-  player: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   poster: {
     ...StyleSheet.absoluteFillObject,

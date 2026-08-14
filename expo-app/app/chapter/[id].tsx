@@ -1,22 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Appear } from '@/components/ui/appear';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorView } from '@/components/ui/error-view';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Loading } from '@/components/ui/loading';
-import { Panel } from '@/components/ui/panel';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { TopicAccordionItem } from '@/components/ui/topic-accordion-item';
 import { UnitStar } from '@/components/ui/unit-card';
 import { accentFor, Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api } from '@/lib/api';
-import { formatDuration } from '@/lib/format';
 import type { ChapterDetail } from '@/lib/types';
 
 /** One unit's contents: its topics, then its tests and practices. */
@@ -25,6 +25,10 @@ export default function ChapterDetailScreen() {
   const text = useThemeColor({}, 'text');
   const muted = useThemeColor({}, 'muted');
   const border = useThemeColor({}, 'border');
+
+  // Only one topic may be expanded at a time; the id is the single source of
+  // truth so expanding another collapses the previous one automatically.
+  const [expandedTopicId, setExpandedTopicId] = useState<string | null>(null);
 
   const fetcher = useCallback((signal: AbortSignal) => api.getChapterDetail(id, { signal }), [id]);
   const { data: chapter, loading, error, refreshing, refetch } = useApi<ChapterDetail>(fetcher, {
@@ -53,29 +57,27 @@ export default function ChapterDetailScreen() {
           <Text style={[styles.description, { color: muted }]}>{chapter.description}</Text>
         ) : null}
 
-        <Panel title="Topics" subtitle={`${chapter.topics.length} in this unit`} flush>
+        <CollapsibleSection title="Topics" subtitle={`${chapter.topics.length} in this unit`} flush>
           {chapter.topics.length === 0 ? (
-            <View style={styles.empty}>
-              <EmptyState icon="file-text" title="No topics yet" />
-            </View>
+            <EmptyState icon="file-text" title="No topics yet" />
           ) : (
             chapter.topics.map((topic, index) => (
-              <ItemRow
+              <TopicAccordionItem
                 key={topic.id}
-                index={animIndex++}
-                icon="file-text"
-                color={accent.solid}
-                title={topic.title}
-                meta={formatDuration(topic.estimatedDuration)}
+                topic={topic}
+                accent={accent.solid}
+                expanded={expandedTopicId === topic.id}
+                onToggle={() =>
+                  setExpandedTopicId((current) => (current === topic.id ? null : topic.id))
+                }
                 divider={index === 0 ? undefined : border}
-                onPress={() => router.push(`/topic/${topic.id}`)}
               />
             ))
           )}
-        </Panel>
+        </CollapsibleSection>
 
         {chapter.tests.length > 0 ? (
-          <Panel title="Tests" subtitle="Check what you remember" flush>
+          <CollapsibleSection title="Tests" subtitle="Check what you remember" flush>
             {chapter.tests.map((test, index) => (
               <ItemRow
                 key={test.id}
@@ -88,11 +90,11 @@ export default function ChapterDetailScreen() {
                 onPress={() => router.push(`/test/${test.id}`)}
               />
             ))}
-          </Panel>
+          </CollapsibleSection>
         ) : null}
 
         {chapter.practices.length > 0 ? (
-          <Panel title="Practice" subtitle="Try it yourself" flush>
+          <CollapsibleSection title="Practice" subtitle="Try it yourself" flush>
             {chapter.practices.map((practice, index) => (
               <ItemRow
                 key={practice.id}
@@ -104,7 +106,7 @@ export default function ChapterDetailScreen() {
                 onPress={() => router.push(`/practice/${practice.id}`)}
               />
             ))}
-          </Panel>
+          </CollapsibleSection>
         ) : null}
 
         {chapter.topics.length === 0 && chapter.tests.length === 0 && chapter.practices.length === 0 ? (
@@ -203,8 +205,5 @@ const styles = StyleSheet.create({
   rowMeta: {
     fontSize: FontSizes.caption,
     fontFamily: Fonts.regular,
-  },
-  empty: {
-    paddingHorizontal: Spacing.lg,
   },
 });
