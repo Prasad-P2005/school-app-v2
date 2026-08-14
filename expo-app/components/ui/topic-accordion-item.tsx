@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Sizes, Spacing } from '@/constants/theme';
+import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { api } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
-import type { TopicSummary } from '@/lib/types';
+import { resolveTopicVideo } from '@/lib/local-videos';
+import type { TopicDetail, TopicSummary } from '@/lib/types';
 import { Appear } from './appear';
 import { Icon } from './icon';
 import { PressableScale } from './pressable-scale';
@@ -23,15 +27,25 @@ interface TopicAccordionItemProps {
 /**
  * One topic in the chapter screen's Topics accordion.
  *
- * Expanding a topic reveals two actions — Explanation and Video — each of which
- * opens the corresponding view on the full topic screen. The parent holds a
- * single `expanded` id, which is what enforces one-open-at-a-time.
+ * Expanding a topic reveals actions for the views it actually has: Explanation
+ * always, and Video only when the topic has a playable clip. The chapter
+ * endpoint only carries summaries, so the detail is fetched lazily the first
+ * time the row expands. The parent holds a single `expanded` id, which is what
+ * enforces one-open-at-a-time.
  */
 export function TopicAccordionItem({ topic, accent, expanded, onToggle, divider }: TopicAccordionItemProps) {
   const text = useThemeColor({}, 'text');
   const muted = useThemeColor({}, 'muted');
   const icon = useThemeColor({}, 'icon');
   const surface = useThemeColor({}, 'surface');
+
+  const fetcher = useCallback(
+    (signal: AbortSignal) => api.getTopicDetail(topic.id, { signal }),
+    [topic.id],
+  );
+  const { data: detail } = useApi<TopicDetail>(fetcher, { enabled: expanded });
+
+  const hasVideo = detail ? resolveTopicVideo(detail.videoUrl) != null : false;
 
   return (
     <View
@@ -45,7 +59,7 @@ export function TopicAccordionItem({ topic, accent, expanded, onToggle, divider 
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         accessibilityLabel={topic.title}
-        accessibilityHint="Shows explanation and video options"
+        accessibilityHint="Shows lesson options"
         style={styles.header}>
         <View style={[styles.tile, { backgroundColor: surface }]}>
           <Icon name="file-text" size={18} color={accent} strokeWidth={2} />
@@ -74,12 +88,14 @@ export function TopicAccordionItem({ topic, accent, expanded, onToggle, divider 
             accent={accent}
             onPress={() => router.push(`/topic/${topic.id}`)}
           />
-          <ActionRow
-            icon="play"
-            label="Video"
-            accent={accent}
-            onPress={() => router.push(`/topic/${topic.id}?tab=video`)}
-          />
+          {hasVideo ? (
+            <ActionRow
+              icon="play"
+              label="Video"
+              accent={accent}
+              onPress={() => router.push(`/topic/${topic.id}?tab=video`)}
+            />
+          ) : null}
         </Appear>
       ) : null}
     </View>
@@ -93,7 +109,7 @@ interface ActionRowProps {
   onPress: () => void;
 }
 
-/** One of the two choices shown under an expanded topic. */
+/** One of the choices shown under an expanded topic. */
 function ActionRow({ icon, label, accent, onPress }: ActionRowProps) {
   const text = useThemeColor({}, 'text');
   const surface = useThemeColor({}, 'surface');
