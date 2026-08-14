@@ -7,6 +7,7 @@ export const topicImages = pgTable('topic_images', {
   id: uuid('id').primaryKey(),
   topicId: uuid('topic_id').notNull().references(() => topics.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   imageUrl: text('image_url').notNull(),
+  publicId: text('public_id'),
   caption: text('caption'),
   displayOrder: integer('display_order').notNull(),
   ...timestamps,

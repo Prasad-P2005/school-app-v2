@@ -8,6 +8,13 @@
       "when": 1786528529787,
       "tag": "0000_unknown_elektra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1786738469576,
+      "tag": "0001_rich_centennial",
+      "breakpoints": true
     }
   ]
 }

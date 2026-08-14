@@ -98,6 +98,32 @@ export class StudentService {
     };
   }
 
+  /**
+   * Admin variant of {@link getTestDetail}: keeps each question's explanation
+   * and each option's correctness, which the admin editor needs but the student
+   * view must never reveal ahead of submission.
+   */
+  async getAdminTestDetail(testId: string) {
+    const test = await studentRepository.findTest(testId);
+    if (!test) throw new NotFoundError('Test not found');
+
+    const testQuestions = await studentRepository.listQuestionsWithExplanationByTest(testId);
+    const questionIds = testQuestions.map((q) => q.id);
+    const allOptions = await studentRepository.listScoringOptionsByQuestions(questionIds);
+
+    const optionsByQuestion = new Map<string, { id: string; optionText: string; isCorrect: boolean }[]>();
+    for (const option of allOptions) {
+      const list = optionsByQuestion.get(option.questionId) ?? [];
+      list.push({ id: option.id, optionText: option.optionText, isCorrect: option.isCorrect });
+      optionsByQuestion.set(option.questionId, list);
+    }
+
+    return {
+      ...test,
+      questions: testQuestions.map((q) => ({ ...q, options: optionsByQuestion.get(q.id) ?? [] })),
+    };
+  }
+
   async submitTest(userId: string, testId: string, answers: AnswerInput[]) {
     const test = await studentRepository.findTest(testId);
     if (!test) throw new NotFoundError('Test not found');

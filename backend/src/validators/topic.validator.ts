@@ -6,6 +6,7 @@ export const createTopicSchema = z.object({
   title: z.string().trim().min(1).max(255),
   explanation: z.string().trim().min(1),
   videoUrl: z.string().url().optional().nullable(),
+  videoPublicId: z.string().trim().min(1).optional().nullable(),
   estimatedDuration: positiveOrder,
   order: positiveOrder,
 }).strict();

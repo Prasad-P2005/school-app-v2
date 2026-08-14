@@ -9,6 +9,7 @@ export const topics = pgTable('topics', {
   title: varchar('title', { length: 255 }).notNull(),
   explanation: text('explanation').notNull(),
   videoUrl: text('video_url'),
+  videoPublicId: text('video_public_id'),
   estimatedDuration: integer('estimated_duration').notNull(),
   order: integer('order').notNull(),
   ...timestamps,

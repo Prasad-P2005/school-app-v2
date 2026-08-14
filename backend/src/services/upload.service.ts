@@ -7,6 +7,7 @@ import { logger } from '../config/logger.js';
 import { topicImageRepository } from '../repositories/topic-image.repository.js';
 import { topicRepository } from '../repositories/topic.repository.js';
 import { cloudinaryStorageService, type StoredFile } from '../storage/storage-service.js';
+import { deleteAssetsBestEffort } from './media-cleanup.service.js';
 
 const MAX_ORDER_RETRIES = 3;
 
@@ -103,9 +104,12 @@ export class UploadService {
 
   /**
    * Uploads a video (or audio) file to Cloudinary and sets it as the topic's
-   * `videoUrl`. Cloudinary groups audio under the "video" resource type, so this
-   * works for both. If the topic disappeared after upload, or the DB write
-   * fails, the just-uploaded Cloudinary asset is deleted so it is not orphaned.
+   * `videoUrl` **and** `videoPublicId` — the public id is what the media-cleanup
+   * service keys on, so forgetting it would orphan the asset on later
+   * replace/delete. A previously stored Cloudinary video (if any) is destroyed.
+   * Cloudinary groups audio under the "video" resource type, so this works for
+   * both. If the topic disappeared after upload, or the DB write fails, the
+   * just-uploaded Cloudinary asset is deleted so it is not orphaned.
    */
   async uploadTopicVideo(topicId: string, file: Express.Multer.File): Promise<unknown> {
     const topic = await topicRepository.findById(topicId);
@@ -114,8 +118,17 @@ export class UploadService {
     const stored = await cloudinaryStorageService.upload(file, `student-app/topics/${topicId}/videos`);
 
     try {
-      const updated = await topicRepository.update(topicId, { videoUrl: stored.url });
+      const updated = await topicRepository.update(topicId, {
+        videoUrl: stored.url,
+        videoPublicId: stored.publicId,
+      });
       if (!updated) throw new NotFoundError('Topic not found');
+
+      // The replaced asset is only destroyed after the row change commits, so a
+      // failed update never destroys a video the topic still references.
+      if (topic.videoPublicId && topic.videoPublicId !== stored.publicId) {
+        await deleteAssetsBestEffort([{ publicId: topic.videoPublicId, resourceType: 'video' }]);
+      }
       return updated;
     } catch (error) {
       await deleteOrphan(stored);

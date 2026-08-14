@@ -69,7 +69,7 @@ export const studentRepository = {
 
   async findTopic(topicId: string) {
     const [topic] = await db
-      .select({ id: topics.id, chapterId: topics.chapterId, title: topics.title, explanation: topics.explanation, videoUrl: topics.videoUrl, estimatedDuration: topics.estimatedDuration, order: topics.order })
+      .select({ id: topics.id, chapterId: topics.chapterId, title: topics.title, explanation: topics.explanation, videoUrl: topics.videoUrl, videoPublicId: topics.videoPublicId, estimatedDuration: topics.estimatedDuration, order: topics.order })
       .from(topics)
       .where(and(eq(topics.id, topicId), isNull(topics.deletedAt)))
       .limit(1);
@@ -78,7 +78,7 @@ export const studentRepository = {
 
   listImagesByTopic(topicId: string) {
     return db
-      .select({ id: topicImages.id, imageUrl: topicImages.imageUrl, caption: topicImages.caption, displayOrder: topicImages.displayOrder })
+      .select({ id: topicImages.id, imageUrl: topicImages.imageUrl, publicId: topicImages.publicId, caption: topicImages.caption, displayOrder: topicImages.displayOrder })
       .from(topicImages)
       .where(and(eq(topicImages.topicId, topicId), isNull(topicImages.deletedAt)))
       .orderBy(asc(topicImages.displayOrder));
