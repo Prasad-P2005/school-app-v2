@@ -36,7 +36,7 @@ export const englishUnit1: SeedChapter = {
 1. Listen and sing.
 2. Look and say.
 
-### Let us talk about it
+## Let us talk about it
 - How do **you** come to school — do you walk, skip or run?
 - What happens when the **bell** rings?
 - Say it out loud with a big smile: *I am in Grade One!*`,
@@ -44,7 +44,15 @@ export const englishUnit1: SeedChapter = {
       // No images: the placeholder art added nothing under a lesson that already
       // opens with its own video.
       videoUrl: 'local:my-first-day',
-      activities: ['Listen and sing.', 'Look and say.'],
+      // Each step is one line of the poem turned into something the child does.
+      // The textbook's own "Listen and sing. Look and say." stays first; the rest
+      // are the verbs the verse already uses — skip, run, walk, grin, jump.
+      activities: [
+        'Listen and sing the song.',
+        'Skip to school the way the song says.',
+        'Walk to the door and give a big grin.',
+        'Jump up and say: I am in Grade One!',
+      ],
     },
     {
       title: '1.2 Clap your hands.',
@@ -67,7 +75,7 @@ export const englishUnit1: SeedChapter = {
 2. Sing the poem again by changing the following actions.
 3. Look and say.
 
-### Say the number, do the action
+## Say the number, do the action
 
 | I say | You do |
 |:-----:|:-------|
@@ -81,9 +89,11 @@ export const englishUnit1: SeedChapter = {
       estimatedDuration: 8,
       images: [{ caption: 'Actions for one, two, three, four and five' }],
       activities: [
-        'Listen and sing.',
-        'Sing the poem again by changing the following actions.',
-        'Look and say.',
+        'Listen and sing the song.',
+        'Clap your hands when I say one.',
+        'Stamp your foot when I say three.',
+        'Turn around when I say five.',
+        'Sing the poem again with your own new actions.',
       ],
     },
     {
@@ -116,7 +126,12 @@ Show the letter cards one by one. Children hold up the **matching** small letter
 > Sing the alphabet song every day. Soon you will know all 26 letters by heart.`,
       estimatedDuration: 10,
       images: [{ caption: 'Capital and small letters, A a to Z z' }],
-      activities: ['Look, say and trace.'],
+      activities: [
+        'Sing the alphabet song from A to Z.',
+        'Trace the capital letter A with your finger.',
+        'Say the sound: a for apple, b for ball, c for cat.',
+        'Write your own name in capital letters.',
+      ],
     },
     {
       title: '1.4 Let us read.',
@@ -163,9 +178,11 @@ Add a letter in front and a new word is born.
       estimatedDuration: 10,
       images: [{ caption: 'Making words: c + an = can' }],
       activities: [
-        'Read and make words. Write the words in your notebook. For example : can, fan, man.',
-        'Circle the correct letter. Write the word in the box.',
-        'Break down the following words as shown below.',
+        'Read the little words aloud: am, an, as, at.',
+        'Say the sounds and push them together: c — a — t makes cat.',
+        'Find four words that end with an.',
+        'Break down the word mango into two parts.',
+        'Write three of your new words in your notebook.',
       ],
     },
     {
@@ -186,7 +203,7 @@ All the other 21 letters are **consonants**. Every word needs at least one vowel
 2. Circle the special letter in each word.
 3. Write the missing special letter.
 
-### Look and listen
+## Look and listen
 
 | Word | The vowel in it |
 |:-----|:---------------:|
@@ -199,7 +216,7 @@ All the other 21 letters are **consonants**. Every word needs at least one vowel
 | z**e**bra | e |
 | **u**mbrella | u |
 
-### Write the missing special letter
+## Write the missing special letter
 
 | Word | Answer |
 |:-----|:------:|
@@ -213,9 +230,10 @@ All the other 21 letters are **consonants**. Every word needs at least one vowel
       estimatedDuration: 9,
       images: [{ caption: 'Vowels in red, consonants in blue' }],
       activities: [
-        'Look, listen and repeat.',
-        'Circle the special letter in each word.',
-        'Write the missing special letter.',
+        'Say the five vowels aloud: a, e, i, o, u.',
+        'Circle the special letter in ball, dog and cup.',
+        'Write the missing special letter: s __ n.',
+        'Point to one thing near you whose name starts with a vowel.',
       ],
     },
     {
@@ -239,7 +257,7 @@ All the other 21 letters are **consonants**. Every word needs at least one vowel
 4. Fill in the blanks.
 6. Write **a**, **an** or **the** in the proper place.
 
-### The seven colours, in order
+## The seven colours, in order
 
 1. Red
 2. Orange
@@ -249,7 +267,7 @@ All the other 21 letters are **consonants**. Every word needs at least one vowel
 6. Indigo
 7. Violet
 
-### Using a, an and the
+## Using a, an and the
 
 We say **an** before a word that begins with a vowel sound, and **a** before the others. We say **the** when everyone knows which one we mean.
 
@@ -262,10 +280,10 @@ We say **an** before a word that begins with a vowel sound, and **a** before the
       estimatedDuration: 9,
       images: [{ caption: 'A rainbow peeping out of the clouds' }],
       activities: [
-        'Listen, sing and discuss.',
-        'Look and read.',
-        'Listen and write.',
-        'Fill in the blanks.',
+        'Listen and sing the rainbow song.',
+        'Say the seven colours in order.',
+        'Point to something red in the room.',
+        'Colour a rainbow in your notebook.',
         'Write a, an or the in the proper place.',
       ],
     },
@@ -281,7 +299,7 @@ We say **an** before a word that begins with a vowel sound, and **a** before the
 > **Harsh:** Namaste Aaji and Ajoba!\
 > **Aaji and Ajoba:** Namaste Harsh! God bless you.
 
-### Words we use at home
+## Words we use at home
 
 | Word | Who it means |
 |:-----|:-------------|
@@ -302,6 +320,15 @@ We say **Namaste** or **Hello** when we meet someone. We say **Thank you** when 
 > Kind words cost nothing, but they make everyone happy.`,
       estimatedDuration: 8,
       images: [{ caption: 'Harsh meets Priya’s family' }],
+      // This lesson had no activities at all, so the dialogue was a page of text
+      // with nothing to do. The steps are drawn from the conversation itself.
+      activities: [
+        'Read the talk between Harsh and Priya aloud.',
+        'Say Namaste the way Harsh greets Aaji and Ajoba.',
+        'Tell me who Kaki means in your family.',
+        'Smile and say thank you to someone who helps you today.',
+        'Act it out with a friend: one is Harsh, one is Priya.',
+      ],
     },
     {
       title: '1.8 Let us know each other.',
@@ -337,9 +364,11 @@ Introduce yourself using the following questions.
       estimatedDuration: 8,
       images: [{ caption: 'Animals introducing themselves' }],
       activities: [
-        'Introduce yourself. Say your name.',
-        'Say where you live.',
-        'Say which games you like to play.',
+        'Read what each animal says.',
+        'Hop like Bunny the rabbit.',
+        'Swing your arms like Minky the monkey.',
+        'Tell me the name of our national animal.',
+        'Introduce yourself: Hello, I am ...',
       ],
     },
     {
@@ -366,13 +395,19 @@ Introduce yourself using the following questions.
 | My father's name is | \_\_\_ |
 | My friend's name is | \_\_\_ |
 
-### Remember
+## Remember
 A name always begins with a **capital letter** — Riya, Aarav, Saba, Mohit.
 
 > Every name is right. Every name is special. Your name is **yours**.`,
       estimatedDuration: 7,
       images: [{ caption: 'Name cards with capital letters' }],
-      activities: ['Read the names.', 'Listen and sing.', 'Complete the following.'],
+      activities: [
+        'Listen and sing the name song.',
+        'Read the names aloud.',
+        'Say your own name clearly and loudly.',
+        'Tell me your mother’s name and your father’s name.',
+        'Write your name. Start with a capital letter.',
+      ],
     },
     {
       title: '1.10 My Daily Routine',
@@ -380,15 +415,15 @@ A name always begins with a **capital letter** — Riya, Aarav, Saba, Mohit.
 
 Look at the pictures and say what the child is doing. Then tell the class about **your** day.
 
-### Help box
+## Help box
 
 > bath, get up, teeth, hair, school, breakfast, study, uniform, play, park, bed, family
 
-### Fill in the blanks.
+## Fill in the blanks.
 
 I \_\_\_ at 7.00 am. I brush my \_\_\_ . I take a \_\_\_ and comb my \_\_\_ . Then, I have my \_\_\_ . I wear my \_\_\_ . I walk to the \_\_\_ . In school, I \_\_\_ and \_\_\_ . In the evening, I play with my friends in the \_\_\_ . Later I complete my homework and have dinner with my \_\_\_ . I go to \_\_\_ early.
 
-### Words that tell the time of day
+## Words that tell the time of day
 
 | Time | What I do |
 |:-----|:----------|
@@ -401,7 +436,8 @@ I \_\_\_ at 7.00 am. I brush my \_\_\_ . I take a \_\_\_ and comb my \_\_\_ . Th
       estimatedDuration: 9,
       images: [{ caption: 'A child’s day from morning to night' }],
       activities: [
-        'Look at the pictures and say what the child is doing.',
+        'Brush your teeth the way you do each morning.',
+        'Say the four parts of the day: morning, afternoon, evening, night.',
         'Fill in the blanks using the help box.',
         'Tell the class about your own day.',
       ],

@@ -50,7 +50,13 @@ export class StudentService {
     return studentRepository.listChapters(subjectId);
   }
 
-  async getChapterDetail(chapterId: string) {
+  /**
+   * Shared by {@link getChapterDetail} and {@link getAdminChapterDetail}: the
+   * chapter plus its items, with `hasVideo` already substituted for the raw
+   * `videoUrl` (§10.2 of the design spec — the path only needs to know
+   * whether to draw the video picture/badge, never the URL itself).
+   */
+  private async loadChapterContent(chapterId: string) {
     const chapter = await studentRepository.findChapter(chapterId);
     if (!chapter) throw new NotFoundError('Chapter not found');
 
@@ -60,7 +66,51 @@ export class StudentService {
       studentRepository.listPracticesByChapter(chapterId),
     ]);
 
-    return { ...chapter, topics: chapterTopics, tests: chapterTests, practices: chapterPractices };
+    const topics = chapterTopics.map(({ videoUrl, ...topic }) => ({ ...topic, hasVideo: videoUrl !== null }));
+
+    return { chapter, topics, tests: chapterTests, practices: chapterPractices };
+  }
+
+  /**
+   * The chapter plus, per item, whether `userId` has completed it, and the
+   * chapter-wide `{ done, total }` count the progress card/path use. A topic
+   * or practice is "done" once it has a `content_progress` row; a test is
+   * "done" once a `test_attempts` row exists for it (tests are never written
+   * to `content_progress` — see `content-progress.ts`).
+   */
+  async getChapterDetail(userId: string, chapterId: string) {
+    const { chapter, topics: chapterTopics, tests: chapterTests, practices: chapterPractices } = await this.loadChapterContent(chapterId);
+
+    const [completedTopicIds, completedPracticeIds, attemptedTestIds] = await Promise.all([
+      studentRepository.listCompletedTopicIds(userId, chapterTopics.map((topic) => topic.id)),
+      studentRepository.listCompletedPracticeIds(userId, chapterPractices.map((practice) => practice.id)),
+      studentRepository.listAttemptedTestIds(userId, chapterTests.map((test) => test.id)),
+    ]);
+    const completedTopicIdSet = new Set(completedTopicIds);
+    const completedPracticeIdSet = new Set(completedPracticeIds);
+    const attemptedTestIdSet = new Set(attemptedTestIds);
+
+    const topicsOut = chapterTopics.map((topic) => ({ ...topic, completed: completedTopicIdSet.has(topic.id) }));
+    const testsOut = chapterTests.map((test) => ({ ...test, completed: attemptedTestIdSet.has(test.id) }));
+    const practicesOut = chapterPractices.map((practice) => ({ ...practice, completed: completedPracticeIdSet.has(practice.id) }));
+
+    const total = topicsOut.length + testsOut.length + practicesOut.length;
+    const done =
+      topicsOut.filter((topic) => topic.completed).length +
+      testsOut.filter((test) => test.completed).length +
+      practicesOut.filter((practice) => practice.completed).length;
+
+    return { ...chapter, progress: { done, total }, topics: topicsOut, tests: testsOut, practices: practicesOut };
+  }
+
+  /**
+   * Admin-preview variant of {@link getChapterDetail}: same content shape,
+   * `hasVideo` included, but no `completed`/`progress` — an admin previewing
+   * content isn't a student, so there is no completion to report.
+   */
+  async getAdminChapterDetail(chapterId: string) {
+    const { chapter, topics, tests, practices } = await this.loadChapterContent(chapterId);
+    return { ...chapter, topics, tests, practices };
   }
 
   async getTopicDetail(topicId: string) {
@@ -207,7 +257,17 @@ export class StudentService {
     return practice;
   }
 
-  async getMe(userId: string) {
+  /**
+   * The signed-in user's profile, plus where they are in onboarding.
+   *
+   * `isAdmin` short-circuits the parent half of onboarding. An admin signing
+   * into the students app is a real case — checking how content looks to a
+   * child — and they have no parent to email an OTP to, so the parent and OTP
+   * steps can never complete for them. They still need a standard, because the
+   * app browses content by standard, so an admin without one is "incomplete"
+   * and the client sends them to the standard picker.
+   */
+  async getMe(userId: string, isAdmin = false) {
     const me = await studentRepository.findMe(userId);
     if (!me) throw new NotFoundError('User not found');
 
@@ -223,7 +283,8 @@ export class StudentService {
       : null;
 
     let nextStep: 'student' | 'parent' | 'otp' | 'complete';
-    if (!me.standardId) nextStep = 'student';
+    if (isAdmin) nextStep = me.standardId ? 'complete' : 'student';
+    else if (!me.standardId) nextStep = 'student';
     else if (!parent) nextStep = 'parent';
     else if (!parent.verified) nextStep = 'otp';
     else nextStep = 'complete';
@@ -245,6 +306,7 @@ export class StudentService {
       section: me.section,
       rollNumber: me.rollNumber,
       parent,
+      isAdmin,
       onboarding: { nextStep, complete: nextStep === 'complete' },
     };
   }
@@ -281,6 +343,27 @@ export class StudentService {
     }
 
     return { recorded: true };
+  }
+
+  /**
+   * Marks a topic done for `userId`. Idempotent: completing the same topic
+   * twice writes one row (`onConflictDoNothing` in the repository).
+   */
+  async completeTopic(userId: string, topicId: string): Promise<{ completed: true }> {
+    const topic = await studentRepository.findTopic(topicId);
+    if (!topic) throw new NotFoundError('Topic not found');
+
+    await studentRepository.completeTopic(userId, topicId);
+    return { completed: true };
+  }
+
+  /** Marks a practice done for `userId`. Idempotent, same as {@link completeTopic}. */
+  async completePractice(userId: string, practiceId: string): Promise<{ completed: true }> {
+    const practice = await studentRepository.findPractice(practiceId);
+    if (!practice) throw new NotFoundError('Practice not found');
+
+    await studentRepository.completePractice(userId, practiceId);
+    return { completed: true };
   }
 
   /**

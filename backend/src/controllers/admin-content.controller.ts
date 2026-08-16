@@ -6,10 +6,11 @@ import { getIdParam } from '../utils/pagination.js';
 import { sendSuccess } from '../utils/response.js';
 
 /**
- * Admin-facing reads of the learning content tree. These mirror the student
- * read endpoints one for one (same service methods, same response shapes) so
- * the admin app can preview content exactly as students will see it — minus the
- * student-only gates (parent verification) and side effects (view recording).
+ * Admin-facing reads of the learning content tree. These mostly mirror the
+ * student read endpoints (same service methods, same response shapes) so the
+ * admin app can preview content close to how students will see it — minus the
+ * student-only gates (parent verification), side effects (view recording),
+ * and per-student data an admin has none of (test correctness, completion).
  */
 export const listSubjects = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const items = await studentService.listSubjects(getIdParam(req));
@@ -22,7 +23,10 @@ export const listChapters = asyncHandler(async (req: Request, res: Response): Pr
 });
 
 export const getChapterDetail = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const data = await studentService.getChapterDetail(getIdParam(req));
+  // Admin preview has no student progress to report, so this calls the
+  // content-only variant rather than the (now userId-scoped) student one.
+  // See `student.service.ts#getAdminChapterDetail`.
+  const data = await studentService.getAdminChapterDetail(getIdParam(req));
   sendSuccess(res, 'Chapter fetched', data);
 });
 

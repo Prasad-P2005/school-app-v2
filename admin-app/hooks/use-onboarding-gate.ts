@@ -45,6 +45,15 @@ export function useOnboardingGate(): OnboardingGate {
           setReady(true);
           return;
         }
+        // An admin is only ever incomplete for one reason: no standard. The
+        // backend skips the parent and OTP steps for them (a staff account has
+        // no parent to verify), so the wizard would ask for a child's details
+        // and then strand them on an OTP screen that can never send a code.
+        if (me.isAdmin) {
+          router.replace('/choose-standard');
+          setReady(true);
+          return;
+        }
         // A verified student who is only missing a standard — the admin removed
         // the one they had, or content was reseeded — needs the standard
         // picker, NOT the sign-up wizard. The wizard would walk them through

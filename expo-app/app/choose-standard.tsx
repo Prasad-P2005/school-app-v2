@@ -10,8 +10,8 @@ import { Loading } from '@/components/ui/loading';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { unitTone } from '@/components/ui/unit-card';
-import { Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
+
+import { accentFor, Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
@@ -69,7 +69,9 @@ export default function ChooseStandardScreen() {
           />
         ) : (
           standards.map((standard, index) => {
-            const tone = unitTone(index);
+            // Same palette as everything else, keyed on the standard's own id so
+            // a class keeps its colour wherever it appears.
+            const accent = accentFor(standard.id);
             const submitting = submittingId === standard.id;
             return (
               <Appear key={standard.id} delay={Math.min(index, 10) * 45}>
@@ -81,15 +83,17 @@ export default function ChooseStandardScreen() {
                   accessibilityLabel={`Choose ${standard.name}`}
                   accessibilityHint="Sets this as your standard and continues to the app"
                   style={[styles.row, { backgroundColor: card, borderColor: border }]}>
-                  <View style={[styles.tile, { backgroundColor: tone.fill }]}>
-                    <Text style={[styles.tileNumber, { color: tone.ink }]}>{standard.order}</Text>
+                  <View style={[styles.tile, { backgroundColor: accent.solid }]}>
+                    <Text style={[styles.tileNumber, { color: accent.onSolid }]}>
+                      {standard.order}
+                    </Text>
                   </View>
                   <View style={styles.rowText}>
                     <Text style={[styles.name, { color: text }]}>{standard.name}</Text>
                     <Text style={[styles.hint, { color: muted }]}>Tap to select</Text>
                   </View>
                   {submitting ? (
-                    <ActivityIndicator size="small" color={tone.ink} />
+                    <ActivityIndicator size="small" color={accent.solid} />
                   ) : (
                     <Icon name="chevron-right" size={20} color={iconColor} />
                   )}

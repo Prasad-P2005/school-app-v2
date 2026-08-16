@@ -19,7 +19,7 @@ import { accentFor, Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Sizes, Spacing }
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
-import type { ChapterDetail, PracticeSummary, TestSummary } from '@/lib/types';
+import type { AdminChapterDetail, PracticeSummary, TestSummary } from '@/lib/types';
 
 type TestOrPractice = TestSummary | PracticeSummary;
 
@@ -36,7 +36,7 @@ export default function ChapterDetailScreen() {
   const danger = useThemeColor({}, 'danger');
 
   const fetcher = useCallback((signal: AbortSignal) => api.getAdminChapterDetail(id, { signal }), [id]);
-  const { data: chapter, loading, error, refreshing, refetch } = useApi<ChapterDetail>(fetcher, {
+  const { data: chapter, loading, error, refreshing, refetch } = useApi<AdminChapterDetail>(fetcher, {
     enabled: !!id,
   });
 

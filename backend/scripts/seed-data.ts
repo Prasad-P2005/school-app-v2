@@ -7,6 +7,7 @@ import { logger } from '../src/config/logger.js';
 import {
   activities,
   chapters,
+  contentProgress,
   options,
   practices,
   questions,
@@ -104,6 +105,10 @@ async function main(): Promise<void> {
     // Reset content (children first) so re-running always produces a clean tree.
     // Student standard selections are cleared because standards.id is referenced
     // with onDelete: 'restrict'. Auth/user/admin tables are left untouched.
+    // `content_progress` rows reference topics/practices/tests below and would
+    // cascade-delete with them anyway, but it's cleared explicitly (like every
+    // other reset here) rather than left to an implicit FK cascade.
+    await tx.delete(contentProgress);
     await tx.delete(options);
     await tx.delete(activities);
     await tx.delete(questions);

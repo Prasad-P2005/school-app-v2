@@ -11,7 +11,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { UnitCard } from '@/components/ui/unit-card';
-import { Fonts, FontSizes, Radius, Spacing } from '@/constants/theme';
+import { accentAt, Fonts, FontSizes, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, invalidateProfile } from '@/lib/api';
@@ -140,6 +140,10 @@ export default function SubjectScreen() {
                   number={index + 1}
                   title={chapter.title}
                   meta={chapter.description ?? 'Tap to see topics'}
+                  // Keyed on the chapter's own `order`, not this list's index, so
+                  // the colour matches the one its path uses inside — the chapter
+                  // screen has `order` but no idea where it sat in this list.
+                  accent={accentAt(chapter.order - 1)}
                   onPress={() => router.push(`/chapter/${chapter.id}`)}
                 />
               </Appear>

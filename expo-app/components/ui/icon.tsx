@@ -27,12 +27,14 @@ import IconLogout from '@tabler/icons-react-native/IconLogout';
 import IconMail from '@tabler/icons-react-native/IconMail';
 import IconPencil from '@tabler/icons-react-native/IconPencil';
 import IconPlayerPlayFilled from '@tabler/icons-react-native/IconPlayerPlayFilled';
+import IconPlayerStopFilled from '@tabler/icons-react-native/IconPlayerStopFilled';
 import IconRefresh from '@tabler/icons-react-native/IconRefresh';
 import IconSchool from '@tabler/icons-react-native/IconSchool';
 import IconSearch from '@tabler/icons-react-native/IconSearch';
 import IconShare3 from '@tabler/icons-react-native/IconShare3';
 import IconSparkles from '@tabler/icons-react-native/IconSparkles';
 import IconUser from '@tabler/icons-react-native/IconUser';
+import IconVolume from '@tabler/icons-react-native/IconVolume';
 import IconX from '@tabler/icons-react-native/IconX';
 import type { ComponentType } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
@@ -55,6 +57,11 @@ export const ICON_MAP = {
   share: IconShare3,
   search: IconSearch,
   play: IconPlayerPlayFilled,
+  // Read-aloud: a speaker to start, a stop square to interrupt. Deliberately
+  // not a muted-speaker glyph — "off" reads as broken sound to a six-year-old,
+  // where a stop square reads as "make it quiet".
+  volume: IconVolume,
+  stop: IconPlayerStopFilled,
   clock: IconClock,
   bulb: IconBulb,
   check: IconCheck,

@@ -212,6 +212,20 @@ export const api = {
   recordTopicView: (topicId: string, opts?: RequestOptions) =>
     request<{ recorded: true }>(`/api/student/topics/${topicId}/view`, { ...opts, method: 'POST' }),
 
+  /**
+   * Marks a topic finished, from the "I finished!" button on the last page of a
+   * lesson. Unlike `recordTopicView` this is not fire-and-forget: the chapter
+   * path reads the result back to move its "next" node, so a caller should wait
+   * for it before navigating. The server ignores a repeat, so a child who
+   * finishes the same lesson twice still leaves one row.
+   */
+  completeTopic: (topicId: string, opts?: RequestOptions) =>
+    request<{ completed: true }>(`/api/student/topics/${topicId}/complete`, { ...opts, method: 'POST' }),
+
+  /** Marks a practice finished. Same contract as `completeTopic`. */
+  completePractice: (practiceId: string, opts?: RequestOptions) =>
+    request<{ completed: true }>(`/api/student/practices/${practiceId}/complete`, { ...opts, method: 'POST' }),
+
   /** The topic to resume, or `null` when the student has no history yet. */
   getOngoingTopic: (opts?: RequestOptions) =>
     request<OngoingTopic | null>('/api/student/progress/ongoing', opts),

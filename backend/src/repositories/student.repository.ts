@@ -2,7 +2,7 @@ import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNull, sql, su
 import { v7 as uuidv7 } from 'uuid';
 
 import { db } from '../db/index.js';
-import { activities, chapters, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
+import { activities, chapters, contentProgress, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
 
 /**
  * Read-only data access for the student-facing content tree. Every query here
@@ -43,9 +43,14 @@ export const studentRepository = {
     return chapter;
   },
 
+  /**
+   * `videoUrl` is selected (not just a derived boolean) because the chapter
+   * query already reads the topic row for free — the service turns it into
+   * `hasVideo` and drops the raw URL before the response leaves the server.
+   */
   listTopicsByChapter(chapterId: string) {
     return db
-      .select({ id: topics.id, title: topics.title, order: topics.order, estimatedDuration: topics.estimatedDuration })
+      .select({ id: topics.id, title: topics.title, order: topics.order, estimatedDuration: topics.estimatedDuration, videoUrl: topics.videoUrl })
       .from(topics)
       .where(and(eq(topics.chapterId, chapterId), isNull(topics.deletedAt)))
       .orderBy(asc(topics.order));
@@ -258,6 +263,59 @@ export const studentRepository = {
 
   async createTestAttempt(userId: string, testId: string, score: number, total: number, submittedAt: Date): Promise<void> {
     await db.insert(testAttempts).values({ id: uuidv7(), userId, testId, score, total, submittedAt });
+  },
+
+  // --- Completion (content_progress) --------------------------------------
+
+  /** Of `topicIds`, the ones `userId` has completed. Ids not in `content_progress` are simply absent. */
+  async listCompletedTopicIds(userId: string, topicIds: string[]): Promise<string[]> {
+    if (topicIds.length === 0) return [];
+    const rows = await db
+      .select({ topicId: contentProgress.topicId })
+      .from(contentProgress)
+      .where(and(eq(contentProgress.userId, userId), inArray(contentProgress.topicId, topicIds)));
+    // `inArray` never matches NULL, so every `topicId` here is non-null.
+    return rows.map((row) => row.topicId).filter((id): id is string => id !== null);
+  },
+
+  /** Of `practiceIds`, the ones `userId` has completed. Same shape as {@link listCompletedTopicIds}. */
+  async listCompletedPracticeIds(userId: string, practiceIds: string[]): Promise<string[]> {
+    if (practiceIds.length === 0) return [];
+    const rows = await db
+      .select({ practiceId: contentProgress.practiceId })
+      .from(contentProgress)
+      .where(and(eq(contentProgress.userId, userId), inArray(contentProgress.practiceId, practiceIds)));
+    return rows.map((row) => row.practiceId).filter((id): id is string => id !== null);
+  },
+
+  /**
+   * Of `testIds`, the ones `userId` has completed. A test's completion comes
+   * from `test_attempts` (an attempt exists), not `content_progress` — see
+   * `content-progress.ts` for why a test row is never written there.
+   */
+  async listAttemptedTestIds(userId: string, testIds: string[]): Promise<string[]> {
+    if (testIds.length === 0) return [];
+    const rows = await db
+      .selectDistinct({ testId: testAttempts.testId })
+      .from(testAttempts)
+      .where(and(eq(testAttempts.userId, userId), inArray(testAttempts.testId, testIds)));
+    return rows.map((row) => row.testId);
+  },
+
+  /** Idempotent: a repeat completion of the same topic writes nothing. */
+  async completeTopic(userId: string, topicId: string): Promise<void> {
+    await db
+      .insert(contentProgress)
+      .values({ id: uuidv7(), userId, topicId })
+      .onConflictDoNothing({ target: [contentProgress.userId, contentProgress.topicId] });
+  },
+
+  /** Idempotent: a repeat completion of the same practice writes nothing. */
+  async completePractice(userId: string, practiceId: string): Promise<void> {
+    await db
+      .insert(contentProgress)
+      .values({ id: uuidv7(), userId, practiceId })
+      .onConflictDoNothing({ target: [contentProgress.userId, contentProgress.practiceId] });
   },
 
   /**

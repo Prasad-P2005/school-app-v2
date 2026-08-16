@@ -28,20 +28,37 @@ export interface TopicSummary {
   title: string;
   order: number;
   estimatedDuration: number;
+  /**
+   * Whether the topic has a playable clip. The chapter path draws a different
+   * picture for a lesson with a video, and it used to learn this by fetching
+   * the whole topic per row. The chapter query already reads the topic, so the
+   * server answers it here instead.
+   */
+  hasVideo: boolean;
+  completed: boolean;
 }
 
 export interface TestSummary {
   id: string;
   title: string;
+  completed: boolean;
 }
 
 export interface PracticeSummary {
   id: string;
   title: string;
+  completed: boolean;
+}
+
+/** How much of a chapter the student has finished, across all three item kinds. */
+export interface ChapterProgress {
+  done: number;
+  total: number;
 }
 
 export interface ChapterDetail extends ChapterSummary {
   subjectId: string;
+  progress: ChapterProgress;
   topics: TopicSummary[];
   tests: TestSummary[];
   practices: PracticeSummary[];
@@ -152,6 +169,13 @@ export interface StudentProfile {
   section: string | null;
   rollNumber: string | null;
   parent: ParentDetails | null;
+  /**
+   * True when this account is on the admin allowlist. An admin may use this app
+   * as a normal user to see content the way a child does, so they skip the
+   * parent and OTP steps — they have no parent to verify. They still choose a
+   * standard, because the app browses content by standard.
+   */
+  isAdmin: boolean;
   onboarding: Onboarding;
 }
 

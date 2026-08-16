@@ -125,7 +125,7 @@ plum. Forms, sign-in and onboarding do not change.
 | Shape | A circle with a solid bottom lip 4pt deep |
 | Size, done or later | 72pt |
 | Size, next | 88pt |
-| Press | The circle moves down 3pt onto the lip, then returns |
+| Press | The circle moves down onto the lip by `Sizes.pathNodeLip`, then returns |
 | Picture | An emoji, 30pt on a 72pt node, 36pt on an 88pt node |
 
 The press is built inside `path-node.tsx`. It uses Reanimated shared values, as
@@ -395,21 +395,44 @@ so the server can answer this for free.
 `completed` reads `content_progress` for topics and practices, and
 `test_attempts` for tests.
 
+### 10.3 One knock-on change
+
+`getChapterDetail` now needs the user, because progress belongs to a student.
+The admin preview endpoint called the same service function and has no student
+to report on.
+
+So the shared read moves into a private `loadChapterContent`, and the admin
+route calls a new `getAdminChapterDetail`, which returns the chapter with no
+progress. An admin gets no invented completion figures, and the student path
+keeps one source of truth.
+
 ---
 
 ## 11. Seeds
 
 `admin-app` cannot author any of this. The seed is the only way to see it.
 
-`scripts/seed-content/` and `scripts/seed-data.ts` change so that:
+Requirements:
 
-- One Class 1 chapter has at least one practice and one test. The path then
-  shows all four pictures.
-- Several topics start complete for the dev student. Done, next and later then
-  all appear on one screen.
+- One Class 1 chapter must have a practice and a test, so the path shows all
+  four pictures.
+- Several topics must start complete for the dev student, so done, next and
+  later all appear on one screen.
 
-The seeded completions go into `content_progress`. `seed-data.ts` already resets
-content on every run, so it must clear this table too.
+**As built, this differs from the plan above.** Two findings changed it.
+
+1. `scripts/seed-content/` needed no change. Class 1 → English → Unit 1 already
+   has a test, a practice, one topic with a video and nine without. Every
+   `SeedChapter` already requires a test and a practice.
+2. The completions live in `scripts/seed-analytics.ts`, not `seed-data.ts`.
+   `seed-data.ts` deletes `studentProfiles` and never recreates them, so a query
+   for the dev student inside its transaction always returns nothing.
+   `seed-analytics.ts` already runs after onboarding and already seeds per-user
+   rows, so it is the only correct home. It marks the first three topics of the
+   first chapter of the first subject complete, chosen by `order` rather than by
+   title so a content reword does not break it.
+
+`seed-data.ts` still clears `content_progress` in its reset transaction.
 
 ---
 
@@ -497,10 +520,18 @@ So the check is:
 4. `npm run seed` against the local database, then open the app and walk one
    chapter from first node to celebration
 
-**One exception.** `backend` already runs Vitest. The completion endpoint writes
-new server state. When it breaks, the app shows a wrong node state and reports
-no error. One small test covers it: complete a topic twice, then assert one row
-and `done: 1`. This is the only new test. Remove it if you disagree.
+**The one proposed test was not written.** The plan was a single check: complete
+a topic twice, then assert one row and `done: 1`.
+
+All seven existing Vitest files run without a database. None import `db`.
+`app.test.ts` states that its assertions "hold with no database". There is no
+test transaction helper, no fixture loader, and no way to point Vitest at the
+local Postgres.
+
+Writing this test therefore means building a database test harness first. That
+is a larger piece of work than the test, and it was not agreed. So the
+completion endpoint has no automated cover. This is a known gap, not an
+oversight.
 
 Not verified by any of the above: how the screens look on a real device. That
 needs a device.

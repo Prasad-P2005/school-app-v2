@@ -1,15 +1,13 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmSheet } from '@/components/ui/form-sheet';
 import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Sizes, Spacing } from '@/constants/theme';
-import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
-import { resolveTopicVideo } from '@/lib/local-videos';
-import type { TopicDetail, TopicSummary } from '@/lib/types';
+import type { TopicSummary } from '@/lib/types';
 import { Appear } from './appear';
 import { Icon, type IconName } from './icon';
 import { PressableScale } from './pressable-scale';
@@ -42,14 +40,6 @@ export function TopicAccordionItem({ topic, accent, expanded, onToggle, onDelete
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const fetcher = useCallback(
-    (signal: AbortSignal) => api.getAdminTopicDetail(topic.id, { signal }),
-    [topic.id],
-  );
-  const { data: detail } = useApi<TopicDetail>(fetcher, { enabled: expanded });
-
-  const hasVideo = detail ? resolveTopicVideo(detail.videoUrl) != null : false;
 
   async function handleDelete() {
     setDeleteError(null);
@@ -103,7 +93,8 @@ export function TopicAccordionItem({ topic, accent, expanded, onToggle, onDelete
             accent={accent}
             onPress={() => router.push(`/topic/${topic.id}`)}
           />
-          {hasVideo ? (
+          {/* Answered by the chapter response — no per-row topic fetch. */}
+          {topic.hasVideo ? (
             <ActionRow
               icon="play"
               label="Video"

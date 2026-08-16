@@ -14,3 +14,4 @@ export * from './questions.js';
 export * from './options.js';
 export * from './practices.js';
 export * from './test-attempts.js';
+export * from './content-progress.js';

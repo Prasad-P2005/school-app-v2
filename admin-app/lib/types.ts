@@ -28,6 +28,12 @@ export interface TopicSummary {
   title: string;
   order: number;
   estimatedDuration: number;
+  /**
+   * Whether the topic has a playable clip. Both chapter endpoints answer this
+   * in place of the `videoUrl` the list used to carry: a row only needs to know
+   * whether to offer the video, never the URL. The full topic still has it.
+   */
+  hasVideo: boolean;
 }
 
 export interface TestSummary {
@@ -40,7 +46,33 @@ export interface PracticeSummary {
   title: string;
 }
 
+/** How much of a chapter the student has finished, across all three item kinds. */
+export interface ChapterProgress {
+  done: number;
+  total: number;
+}
+
+/**
+ * The STUDENT reading of a chapter (`GET /api/student/chapters/:id`): the
+ * content plus, per item, whether the signed-in user has finished it.
+ *
+ * The admin app previews content through {@link AdminChapterDetail} instead —
+ * the two endpoints stopped returning one shape when completion was added.
+ */
 export interface ChapterDetail extends ChapterSummary {
+  subjectId: string;
+  progress: ChapterProgress;
+  topics: (TopicSummary & { completed: boolean })[];
+  tests: (TestSummary & { completed: boolean })[];
+  practices: (PracticeSummary & { completed: boolean })[];
+}
+
+/**
+ * The ADMIN reading of a chapter (`GET /api/admin/chapters/:id`): the same
+ * content, with no `progress` and no per-item `completed`. An admin previewing
+ * a unit is not a student, so there is no completion to report.
+ */
+export interface AdminChapterDetail extends ChapterSummary {
   subjectId: string;
   topics: TopicSummary[];
   tests: TestSummary[];
@@ -154,6 +186,12 @@ export interface StudentProfile {
   section: string | null;
   rollNumber: string | null;
   parent: ParentDetails | null;
+  /**
+   * True when this account is on the admin allowlist. An admin has no parent to
+   * verify, so the backend skips the parent and OTP steps for them; they still
+   * choose a standard, because content is browsed by standard.
+   */
+  isAdmin: boolean;
   onboarding: Onboarding;
 }
 

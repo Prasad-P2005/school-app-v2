@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { account, chapters, options, practices, questions, session, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from './schema/index.js';
+import { account, chapters, contentProgress, options, practices, questions, session, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from './schema/index.js';
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
@@ -7,6 +7,7 @@ export const userRelations = relations(user, ({ many }) => ({
   studentProfile: many(studentProfiles),
   topicViews: many(topicViews),
   testAttempts: many(testAttempts),
+  contentProgress: many(contentProgress),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -76,4 +77,11 @@ export const practicesRelations = relations(practices, ({ one }) => ({
 export const studentProfilesRelations = relations(studentProfiles, ({ one }) => ({
   user: one(user, { fields: [studentProfiles.userId], references: [user.id] }),
   standard: one(standards, { fields: [studentProfiles.standardId], references: [standards.id] }),
+}));
+
+export const contentProgressRelations = relations(contentProgress, ({ one }) => ({
+  user: one(user, { fields: [contentProgress.userId], references: [user.id] }),
+  topic: one(topics, { fields: [contentProgress.topicId], references: [topics.id] }),
+  practice: one(practices, { fields: [contentProgress.practiceId], references: [practices.id] }),
+  test: one(tests, { fields: [contentProgress.testId], references: [tests.id] }),
 }));

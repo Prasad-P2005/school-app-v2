@@ -1,13 +1,14 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { pool } from '../src/config/db.js';
 import { logger } from '../src/config/logger.js';
 import { db } from '../src/db/index.js';
 import {
   chapters,
+  contentProgress,
   questions,
   studentProfiles,
   subjects,
@@ -23,9 +24,17 @@ import {
  * the analytics tab, the streak/heatmap, coverage meters and the "continue
  * learning" card all show meaningful data in development.
  *
+ * It also seeds a handful of `content_progress` completions in one "showcase"
+ * chapter (the first chapter of the first subject of the user's standard) so
+ * the playful chapter path shows done, next and later nodes together — see
+ * §11 of `docs/superpowers/specs/2026-08-16-playful-lessons-design.md`. Tests
+ * are never written to `content_progress` (a `test_attempts` row is what
+ * makes a test "done"); the test attempts seeded below already do that job
+ * for whichever tests happen to be drawn.
+ *
  * Re-running always RESETS: it deletes the seeded users' existing
- * `topic_views` / `test_attempts` and inserts a fresh, deterministic history.
- * Auth/user/admin/content tables are never touched.
+ * `topic_views` / `test_attempts` / `content_progress` and inserts a fresh,
+ * deterministic set. Auth/user/admin/content tables are never touched.
  *
  * IMPORTANT — run order: this reads `student_profiles`, `topics` and `tests`,
  * all of which `seed-data.ts` deletes and recreates. Run this AFTER seed:data
@@ -157,20 +166,62 @@ async function loadContentByStandard(): Promise<Map<string, SubjectContent[]>> {
   return byStandard;
 }
 
+/**
+ * Per standard, the topic ids (in `order`) of one "showcase" chapter — the
+ * first chapter (`order = 1`) of the first subject (`order = 1`) — used to
+ * seed a mix of done/next/later completions. Picked by position rather than
+ * by title so this keeps working if the seed content is reworded; `seed-data.
+ * ts` numbers subjects and chapters from 1, so this always lands on the same
+ * chapter it does today (Class 1 English, "Unit 1: My First Day at School"),
+ * which already has a video topic, a non-video topic, a test and a practice
+ * — every node picture the chapter path can draw (§6.2 of the design spec).
+ */
+async function loadShowcaseChapterTopicsByStandard(): Promise<Map<string, string[]>> {
+  const rows = await db
+    .select({ standardId: subjects.standardId, topicId: topics.id })
+    .from(topics)
+    .innerJoin(chapters, and(eq(topics.chapterId, chapters.id), eq(chapters.order, 1), isNull(chapters.deletedAt)))
+    .innerJoin(subjects, and(eq(chapters.subjectId, subjects.id), eq(subjects.order, 1), isNull(subjects.deletedAt)))
+    .where(isNull(topics.deletedAt))
+    .orderBy(asc(topics.order));
+
+  const byStandard = new Map<string, string[]>();
+  for (const row of rows) {
+    const list = byStandard.get(row.standardId) ?? [];
+    list.push(row.topicId);
+    byStandard.set(row.standardId, list);
+  }
+  return byStandard;
+}
+
+/** How many of the showcase chapter's (ordered) topics to mark done, leaving the rest for "next"/"later". */
+const SHOWCASE_DONE_COUNT = 3;
+
 interface GeneratedRows {
   views: (typeof topicViews.$inferInsert)[];
   attempts: (typeof testAttempts.$inferInsert)[];
+  completions: (typeof contentProgress.$inferInsert)[];
   coverageSummary: string;
 }
 
 function generateForUser(
   userId: string,
   subjectsForStandard: SubjectContent[],
+  showcaseTopicIds: string[],
   today: Date,
 ): GeneratedRows {
   const rng = makeRng(hashSeed(userId));
   const views: (typeof topicViews.$inferInsert)[] = [];
   const attempts: (typeof testAttempts.$inferInsert)[] = [];
+
+  // ── Completions: the first few topics of the showcase chapter, in order,
+  // so its path shows done, next and later nodes together. Left undone on
+  // purpose: at least one topic (the "next" node), plus its practice and
+  // test (completing those would need a real practice/test-submission flow,
+  // not just a content_progress row — see content-progress.ts).
+  const completions: (typeof contentProgress.$inferInsert)[] = showcaseTopicIds
+    .slice(0, SHOWCASE_DONE_COUNT)
+    .map((topicId) => ({ id: randomUUID(), userId, topicId }));
 
   // ── Coverage: pick a varied fraction of each subject's topics as "viewed". ──
   const coveredBySubject = subjectsForStandard.map((subject, i) => {
@@ -226,7 +277,7 @@ function generateForUser(
     }
   }
 
-  return { views, attempts, coverageSummary };
+  return { views, attempts, completions, coverageSummary };
 }
 
 async function main(): Promise<void> {
@@ -247,17 +298,20 @@ async function main(): Promise<void> {
   }
 
   const contentByStandard = await loadContentByStandard();
+  const showcaseTopicsByStandard = await loadShowcaseChapterTopicsByStandard();
   const today = new Date();
 
   const userIds = profiles.map((p) => p.userId);
   let totalViews = 0;
   let totalAttempts = 0;
+  let totalCompletions = 0;
   const perUserLog: Record<string, string> = {};
 
   await db.transaction(async (tx) => {
     // Idempotent reset: clear only the seeded users' analytics, nothing else.
     await tx.delete(topicViews).where(inArray(topicViews.userId, userIds));
     await tx.delete(testAttempts).where(inArray(testAttempts.userId, userIds));
+    await tx.delete(contentProgress).where(inArray(contentProgress.userId, userIds));
 
     for (const profile of profiles) {
       const subjectsForStandard = contentByStandard.get(profile.standardId);
@@ -265,18 +319,32 @@ async function main(): Promise<void> {
         perUserLog[profile.fullName ?? profile.userId] = 'skipped (no content for standard)';
         continue;
       }
-      const { views, attempts, coverageSummary } = generateForUser(profile.userId, subjectsForStandard, today);
+      const showcaseTopicIds = showcaseTopicsByStandard.get(profile.standardId) ?? [];
+      const { views, attempts, completions, coverageSummary } = generateForUser(
+        profile.userId,
+        subjectsForStandard,
+        showcaseTopicIds,
+        today,
+      );
       if (views.length) await tx.insert(topicViews).values(views);
       if (attempts.length) await tx.insert(testAttempts).values(attempts);
+      if (completions.length) await tx.insert(contentProgress).values(completions);
       totalViews += views.length;
       totalAttempts += attempts.length;
+      totalCompletions += completions.length;
       perUserLog[profile.fullName ?? profile.userId] =
-        `${views.length} views, ${attempts.length} attempts — coverage ${coverageSummary}`;
+        `${views.length} views, ${attempts.length} attempts, ${completions.length} completions — coverage ${coverageSummary}`;
     }
   });
 
   logger.info(
-    { users: profiles.length, topicViews: totalViews, testAttempts: totalAttempts, perUser: perUserLog },
+    {
+      users: profiles.length,
+      topicViews: totalViews,
+      testAttempts: totalAttempts,
+      contentProgress: totalCompletions,
+      perUser: perUserLog,
+    },
     'Analytics history seeded',
   );
 }

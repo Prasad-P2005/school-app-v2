@@ -51,6 +51,7 @@ All light-mode values are sampled directly from the mockups. Read them through
 | `link` | `#491b6d` | Text links (same hue as `tint`; separate token so links can diverge later) |
 | `card` | `#ffffff` | Raised surfaces, dialogs |
 | `shadow` | `#491b6d` | Shadow colour (light mode tints shadows plum) |
+| `star` | `#ffc800` | Gold star badge on a finished node in the chapter path (§6.17). Deliberately the Bee accent exactly — identical in both schemes |
 | `introTop` | `#c993a3` | Top of the intro-carousel gradient |
 | `introBottom` | `#491b6d` | Bottom of the intro gradient — the brand plum itself |
 | `introTitle` | `#e5ec1f` | Yellow headline on the intro gradient |
@@ -60,6 +61,46 @@ All light-mode values are sampled directly from the mockups. Read them through
 Cloud layers on the celebration screen stack `#1d335a` → `#31508c` → `#4a78bf` bottom-up
 over `navy`. These are illustration-local; they are not tokens and belong in that
 component only.
+
+### The accent palette
+
+`Accents` in `constants/theme.ts` is a separate six-colour play palette, not part of the
+sampled table above. A unit reads as one colour across every screen inside it.
+
+**Pick by position, not by id.** There are two helpers and they are not interchangeable:
+
+| Helper | Use for |
+|---|---|
+| `accentAt(position)` | Anything that renders as an ordered list — units, standards |
+| `accentFor(id)` | Only where there is no position to cycle on |
+
+`accentFor` hashes the id. That spreads colours evenly *in aggregate* but says nothing
+about **neighbours**: with six colours, two adjacent units collide about one time in six.
+Measured over the seeded 28 chapters, the hash produced 4 adjacent repeats and left the
+list looking arbitrary; cycling by position produces 0 and uses all six evenly.
+
+**Key the cycle on `chapter.order`, never on the list index.** The chapter screen knows
+its `order` but has no idea where it sat in whichever list the child came from, so `order`
+is the only key both screens can agree on — and agreement is the point: a unit must wear
+the same colour on the subject list, on its path, and on every lesson inside it. Position
+is 0-based, so pass `order - 1`.
+
+| Name | `solid` | `onSolid` |
+|---|---|---|
+| Macaw | `#1cb0f6` | white |
+| Cardinal | `#ff4b4b` | white |
+| Bee | `#ffc800` | dark plum |
+| Fox | `#ff9600` | white |
+| Beetle | `#ce82ff` | dark plum |
+| Humpback | `#2b70c9` | white |
+
+These six are **supplied brand colours**, the one set here that is neither sampled from a
+mockup nor invented. Do not "correct" them toward the plum brand. `soft` and `softDark`
+are a tint and a shade derived from each `solid`, used by `accentSurface()`.
+
+Bee and Beetle are light enough that white on them fails to read, so they take the dark
+plum that `onTint` uses in dark mode. Any new accent must declare its own `onSolid` for
+the same reason — never assume white.
 
 **One sampling that does not have its own token:** the resting OTP box border measures
 `#e1e1e1`, a hair off `fieldBorder` (`#e2e8f0`). Use `fieldBorder`. Do not add a token
@@ -490,6 +531,167 @@ fourth card, which would need a horizontal scroller inside the page scroller; th
 instead fits three across and `View All` opens the full grid (frame 196), which lays its
 cards out with `.map` and a measured cell width rather than a `FlatList`.
 
+### 6.17 Learning surfaces — the chapter path and lesson pages
+
+The chapter screen and the topic screen are **play surfaces**: round, solid and
+colourful, where the rest of the app is flat and square. This is the third scoped
+exception to §5 and §9, after the celebration screen (§6.12) and the intro gradient
+(§6.13). It is scoped as tightly as they are — forms, auth, onboarding, analytics and
+profile do not change.
+
+The reason is the audience. A Class 1 child is about six and is still learning to read.
+The chapter screen used to carry three collapsible lists whose rows differed only by an
+18pt line glyph, so reaching a lesson meant reading four words first. Colour, size and
+picture do that work instead.
+
+**No mockup exists for these two screens.** Every number below is chosen, not sampled;
+`TEMP-UI-MIGRATION-WORKFLOW.md` §3 cannot apply where there is no frame to measure. These
+are this document's own measurements — inherit them rather than re-deriving.
+
+#### The path
+
+One ordered trail replaces the three sections: topics by `order`, then practices, then
+tests. **Nothing is ever locked.** A child repeats a favourite lesson, or follows whatever
+the teacher is on today; a lock turns that into a dead end.
+
+**The trail winds.** The nodes are not a rail down the left edge with the title beside
+each; they step **centre → right → centre → left** and repeat, and a curve joins each pair.
+A serpentine reads as a route to walk rather than a list to scan, which is the whole point
+of a path for a child who cannot yet read the rows.
+
+The offsets are **fractions of the track**, never pixel constants, so the shape survives a
+320pt phone and a tablet alike. `trackWidth` is the window width (`useWindowDimensions`)
+less this screen's two `Spacing.lg` gutters; the chapter screen computes it once and passes
+it, with the node's index, into `PathNode`, which owns the pattern.
+
+| Part | Spec |
+|---|---|
+| Serpentine | Offsets `[0, +0.22, 0, −0.22] × trackWidth`, cycling by index |
+| Node | Circle, `Sizes.pathNode` (72), sitting on a solid lip `Sizes.pathNodeLip` (4) deep |
+| Next node | `Sizes.pathNodeNext` (88), with a slow breathing ring — the screen's focal point |
+| Press | The circle travels down onto its lip, then returns |
+| Picture | Emoji — 📖 lesson, 🎬 lesson with a video, ✏️ practice, 🏆 test |
+| Trail | An SVG cubic between consecutive node centres: `Sizes.pathLine` (4) wide, round caps, `Spacing.xxl × 2` (64) tall, control points 0.55 of that height straight above/below their own end so it leaves and arrives vertically |
+| Trail colour | Chapter accent and **solid** where the node below is done; `border` and **dashed** (6 on, 10 off) where it is still ahead |
+| Title | Centred **under** the node, `numberOfLines={2}`, width clamped to `0.44 × trackWidth` (cap 220) |
+
+| State | Circle | Picture | State line |
+|---|---|---|---|
+| Done | Chapter accent, with a `success` tick and a `star` badge | Emoji | "done" |
+| Next | Chapter accent, 88pt, breathing | Emoji | "Start here!" |
+| Later | `surface` fill, 1pt dashed `border` | Emoji at 45% opacity | "later" |
+
+Emoji rather than the `Icon` set, for the reason the topic activities already give
+(`app/topic/[id].tsx`): a six-year-old reads the picture before the word, and a stroke
+glyph carries neither colour nor character.
+
+The offset and the clamp are one calculation, not two: a title is centred on its node, so
+it may spend at most `2 × (0.5 − 0.22) = 0.56` of the track before it hits the edge. 0.44
+keeps the margin and, with the two-line clamp, stops a long title from running under a
+neighbouring node. **Raising the 0.22 offset means lowering the 0.44 clamp.**
+
+Six implementation notes, each a deviation worth recording rather than re-litigating:
+
+- **The trail is `react-native-svg`, not a column of dot views.** Once the nodes are offset
+  the connector is a curve; one `<Path>` is exact where stepped dots only approximate it,
+  and it costs one view per gap instead of a dozen. Solid vs dashed then carries the
+  done/ahead distinction for free, so the path visibly fills in behind the child.
+- **Each trail segment sits in normal flow between two node blocks** — it is not one
+  absolutely-positioned overlay spanning the list. Only the two x offsets are needed to
+  draw it, so nothing depends on measured row heights (which change with dynamic type) and
+  nothing has to overflow its parent, which Android clips unpredictably.
+- **A node is offset with `left` on a relative view, not a transform.** Yoga applies
+  `left` during layout, so the touch target moves with the circle on both platforms.
+- **The lip colour is derived, not a token.** An `Accent` carries `solid`, `onSolid` and
+  two washes — there is no "one shade darker". `path-node.tsx` multiplies `accent.solid`
+  toward black at 0.72. The alternative was a seventh field on all six accents, for a
+  4pt sliver. `softDark` was tried and reads as a hard black rim at that size.
+- **A dashed border on a circle falls back to solid on Android.** React Native does not
+  dash a rounded border there. The `surface` fill still separates a later node from a
+  done one, so the state stays legible; the dash is a bonus on iOS. (The trail's dash is
+  an SVG `strokeDasharray` and does render on both.)
+- **A later node has no lip, but still reserves its height and still sinks.** Otherwise
+  sibling nodes sit on different baselines and the trail's ends visibly step.
+
+The circle and the title under it are **one** button. Every node clears `MIN_TOUCH_TARGET`
+without hit-slop, and its accessibility label names the item **and** its state — "Counting
+to 5, lesson, done". The trail is hidden from the screen reader and takes no touches.
+
+#### Pages
+
+**A lesson is one straight run of pages.** In order: the video if the topic has one, then
+the explanation a `##` section at a time, then **one action per page**, then done.
+
+| Page | Holds | Footer button |
+|---|---|---|
+| Video | `TopicVideoPlayer`, title, duration | Next |
+| Text | One `##` section in `RichContent`; images ride on the last text page | Next |
+| Action | One activity: 112pt picture, instruction at `display` (22) | I did it! |
+| Last of any kind | — | I finished! |
+
+A `###` stays inside its page. An explanation with no `##` is one page, exactly as the
+screen behaved before it was paced.
+
+**The video is a page, not a tab.** It used to sit behind an "Explanation / Watch video"
+pill pair, so reaching a clip cost two taps and a word to recognise. It is now simply the
+first page.
+
+**Actions are pages, not a checklist.** They were a list under the last page wrapped in a
+"What we will learn" card, a counter, a second line per row and a done/current/waiting
+dimming rule — four things to read before the child knew what to do. One action alone on
+a page needs no explaining. Ticks still persist on the device via `lib/activity-progress.ts`.
+
+The renderer does not change. `RichContent` still draws each text page, so §7's
+one-scroller rule holds — a page is simply shorter than a whole explanation. Paging is
+state, never a horizontal pager, which would nest a second scroller.
+
+#### The footer
+
+Every page shares one fixed footer: the page dots, then a row of
+`[🔊] [Back?] [primary]`. It is a **flex sibling of the scroller, never an overlay**, so
+the content is bounded above it and needs no compensating bottom padding. The same
+pattern pins Submit on the test screen.
+
+The speaker lives here rather than beside the text, so the one control a non-reading
+child depends on is always in the same place and always reachable.
+
+#### Read aloud
+
+The footer's `SpeakButton` reads the current page — the section's Markdown, the action's
+instruction, or the topic title on the video page. It speaks through `expo-speech` using
+the device voice at `en-IN`, rate 0.85.
+
+**Play and stop only.** `Speech.pause()` is iOS and web only, and a control that pauses on
+one platform but stops on another is worse than one that stops everywhere.
+
+**The button is 56, not `MIN_TOUCH_TARGET` (44), with 8 of hit-slop on top.** 44 is the
+floor for an adult index finger. This is the one control a child who cannot yet read
+depends on to reach the lesson at all, and it is pressed on every page, so it earns more
+than the minimum. It carries a 2pt ring in the chapter accent so it reads as a button
+beside the two filled ones, rather than a flat grey circle.
+
+`lib/markdown-text.ts` holds both the page split and the Markdown-to-speech strip. They
+sit outside `rich-content.tsx` because that component hands its Markdown to a WebView and
+never holds the words as strings — and speech needs the words in JavaScript.
+
+#### Motion
+
+The node press, the breathing ring and every lesson animation are imperative shared
+values, per `AGENTS.md`. `useReducedMotion()` parks all of them.
+
+| Where | Motion |
+|---|---|
+| Page turn | `<Appear key={pageIndex}>` — remounting replays the slide-and-fade, so the lesson moves forward rather than swapping in place |
+| Action picture | Springs in on a 120ms delay, so it arrives rather than being already there |
+| Page dots | The active dot grows from an 8pt dot to a 24pt pill over 260ms |
+
+**Action pictures hint at their verb, minimally.** A ~1.5s loop at deliberately low
+amplitude: *jump / clap / skip* bounce 9pt, *turn / swing / nod* rotate 16°,
+*point / look / write* nudge 7pt, *listen / say / sing* pulse 7%. The motion suggests the
+verb; it is not there to entertain, and a large loop beside the instruction would compete
+with it for the child's attention. **A finished step stops moving** — the tick is the
+message, and a bouncing ✅ reads as "still to do".
+
 ---
 
 ## 7. Layout rules
@@ -502,8 +704,10 @@ cards out with `.map` and a measured cell width rather than a `FlatList`.
 - **Primary CTA is pinned to the bottom of the content**, with generous space above it.
 - **Two-up rows** (Gender + DOB, District + Taluka) split the content width with a
   `Spacing.md` (12) gap — 154pt per column on the reference frame.
-- Horizontal gutter is always `Spacing.screen` (20); nothing but a hero illustration or
-  a full-bleed background goes edge-to-edge.
+- Horizontal gutter follows the two-gutter rule in §2 — `Spacing.screen` (20) on forms
+  and auth, `Spacing.lg` (16) across the signed-in app shell. This line used to read
+  "always 20", which contradicted §2 and cost one screen a wrong gutter. Nothing but a
+  hero illustration or a full-bleed background goes edge-to-edge.
 
 ### Standard screen stack (top to bottom)
 

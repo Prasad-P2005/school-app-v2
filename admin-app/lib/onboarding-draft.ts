@@ -70,6 +70,12 @@ export function resolveStartStep(
   draft: OnboardingDraft,
 ): Exclude<OnboardingStep, 'complete'> {
   const backend = me.onboarding.nextStep;
+  // An admin has no parent, so the backend never asks them for one and both
+  // 'parent' and 'otp' are dead ends: the OTP screen refuses to mail a code to
+  // an address that was never collected. A stale draft must not push them
+  // there either. Defensive — the gate sends an admin to the standard picker
+  // before this runs.
+  if (me.isAdmin) return 'student';
   if (backend === 'parent' || backend === 'otp') return backend;
   if (backend === 'complete') return 'otp'; // caller checks `complete` first; defensive only
   const studentDone = Boolean(draft.student.standardId && draft.student.fullName?.trim());

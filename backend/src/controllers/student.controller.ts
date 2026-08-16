@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { ROLES } from '../constants/roles.js';
 import { UnauthorizedError } from '../errors/app-error.js';
 import { studentService } from '../services/student.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
@@ -22,7 +23,8 @@ export const listChapters = asyncHandler(async (req: Request, res: Response): Pr
 });
 
 export const getChapterDetail = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const data = await studentService.getChapterDetail(getIdParam(req));
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.getChapterDetail(req.user.id, getIdParam(req));
   sendSuccess(res, 'Chapter fetched', data);
 });
 
@@ -47,9 +49,21 @@ export const getPracticeDetail = asyncHandler(async (req: Request, res: Response
   sendSuccess(res, 'Practice fetched', data);
 });
 
+export const completeTopic = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.completeTopic(req.user.id, getIdParam(req));
+  sendSuccess(res, 'Topic completed', data);
+});
+
+export const completePractice = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) throw new UnauthorizedError('Authentication required');
+  const data = await studentService.completePractice(req.user.id, getIdParam(req));
+  sendSuccess(res, 'Practice completed', data);
+});
+
 export const getMe = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   if (!req.user) throw new UnauthorizedError('Authentication required');
-  const data = await studentService.getMe(req.user.id);
+  const data = await studentService.getMe(req.user.id, req.user.role === ROLES.ADMIN);
   sendSuccess(res, 'Profile fetched', data);
 });
 

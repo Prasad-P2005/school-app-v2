@@ -50,7 +50,12 @@ export function useOnboardingGate(): OnboardingGate {
         // picker, NOT the sign-up wizard. The wizard would walk them through
         // parent details into the OTP screen, where the backend refuses to send
         // a code to an already-verified parent: a dead end with no way out.
-        if (me.parent?.verified && !me.standardId) {
+        // Same dead end, second cause: an admin using this app as a normal user.
+        // The backend already exempts them from parent verification, so the only
+        // thing they can still be missing is a standard. Sending them through the
+        // sign-up wizard would ask for parent details that will never be
+        // verified, so they get the picker too.
+        if ((me.parent?.verified || me.isAdmin) && !me.standardId) {
           router.replace('/choose-standard');
           setReady(true);
           return;

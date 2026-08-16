@@ -2,6 +2,7 @@ import { authClient, clearBearerToken, getBearerToken } from './auth';
 import { API_BASE_URL } from './config';
 import type {
   ActivityInput,
+  AdminChapterDetail,
   AdminStudent,
   AdminTestDetail,
   AdminTestOption,
@@ -30,6 +31,7 @@ import type {
   TestInput,
   TestDetail,
   TestSubmission,
+  TestSummary,
   TopicActivity,
   TopicDetail,
   TopicImage,
@@ -376,7 +378,7 @@ export const api = {
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
 
-  /* ── Content reads (admin; same shapes as the student views) ───────────── */
+  /* ── Content reads (admin; mostly the student shapes, minus per-student data) ── */
 
   /** Single-resource reads from the generic admin CRUD endpoints. */
   getAdminSubject: (id: string, opts?: RequestOptions) =>
@@ -388,8 +390,9 @@ export const api = {
   listAdminChapters: (subjectId: string, opts?: RequestOptions) =>
     request<{ items: ChapterSummary[] }>(`/api/admin/subjects/${subjectId}/chapters`, opts),
 
+  /** Content only — no `progress`/`completed`, unlike the student endpoint above. */
   getAdminChapterDetail: (chapterId: string, opts?: RequestOptions) =>
-    request<ChapterDetail>(`/api/admin/chapters/${chapterId}`, opts),
+    request<AdminChapterDetail>(`/api/admin/chapters/${chapterId}`, opts),
 
   getAdminTopicDetail: (topicId: string, opts?: RequestOptions) =>
     request<TopicDetail>(`/api/admin/topics/${topicId}`, opts),
@@ -461,12 +464,15 @@ export const api = {
   deleteActivity: (id: string) =>
     request<TopicActivity>(`/api/activities/${id}`, { method: 'DELETE' }),
 
+  // The written test row, read as a `TestSummary` — these used to borrow the
+  // chapter response's element type, which now carries a student-only
+  // `completed` the CRUD endpoints never return.
   createTest: (payload: TestInput) =>
-    request<ChapterDetail['tests'][number]>('/api/tests', { method: 'POST', body: JSON.stringify(payload) }),
+    request<TestSummary>('/api/tests', { method: 'POST', body: JSON.stringify(payload) }),
   updateTest: (id: string, payload: Partial<TestInput>) =>
-    request<ChapterDetail['tests'][number]>(`/api/tests/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    request<TestSummary>(`/api/tests/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteTest: (id: string) =>
-    request<ChapterDetail['tests'][number]>(`/api/tests/${id}`, { method: 'DELETE' }),
+    request<TestSummary>(`/api/tests/${id}`, { method: 'DELETE' }),
 
   createQuestion: (payload: QuestionInput) =>
     request<AdminTestQuestion>('/api/questions', { method: 'POST', body: JSON.stringify(payload) }),

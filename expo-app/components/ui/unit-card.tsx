@@ -1,27 +1,12 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, FontSizes, Radius, Sizes, Spacing } from '@/constants/theme';
+import { accentSurface, Fonts, FontSizes, Radius, Sizes, Spacing, type Accent } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Icon } from './icon';
 import { PressableScale } from './pressable-scale';
 
 const STAR = require('@/assets/images/unit-star.png');
-
-/**
- * Pastel tones cycled across the unit list, in the mockup's order. A unit keeps
- * its colour from its position, so the list reads the same on every visit.
- */
-const TONES = [
-  { fill: '#e4effd', ink: '#2f6fd0' },
-  { fill: '#fde7e7', ink: '#e5595c' },
-  { fill: '#fbf3d5', ink: '#d9b036' },
-  { fill: '#e3f7e4', ink: '#4fae59' },
-  { fill: '#dff5f2', ink: '#35b0a7' },
-] as const;
-
-export function unitTone(index: number) {
-  return TONES[index % TONES.length];
-}
 
 interface UnitCardProps {
   /** 1-based unit number shown on the tile and the chip. */
@@ -29,18 +14,28 @@ interface UnitCardProps {
   title: string;
   /** e.g. "6 topics" — what the unit contains. */
   meta: string;
+  /**
+   * The unit's own accent, from `accentFor(chapter.id)`.
+   *
+   * This card used to cycle five pastels by list position, which meant a unit
+   * wore one colour here and a different one on its path inside. Colour is the
+   * unit's identity — a child recognises "the orange one" — so it has to be the
+   * same in both places, and it has to follow the unit if the list is reordered.
+   */
+  accent: Accent;
   onPress: () => void;
 }
 
 /** One row in a subject's unit list: numbered tile, unit chip, title, contents. */
-export function UnitCard({ number, title, meta, onPress }: UnitCardProps) {
+export function UnitCard({ number, title, meta, accent, onPress }: UnitCardProps) {
+  const scheme = useColorScheme() ?? 'light';
   const card = useThemeColor({}, 'card');
   const border = useThemeColor({}, 'border');
   const text = useThemeColor({}, 'text');
   const muted = useThemeColor({}, 'muted');
   const iconColor = useThemeColor({}, 'icon');
 
-  const tone = unitTone(number - 1);
+  const wash = accentSurface(accent, scheme);
 
   return (
     <PressableScale
@@ -50,13 +45,15 @@ export function UnitCard({ number, title, meta, onPress }: UnitCardProps) {
       accessibilityLabel={`Unit ${number}: ${title}`}
       accessibilityHint="Opens this unit"
       style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-      <View style={[styles.tile, { backgroundColor: tone.fill }]}>
-        <Text style={[styles.tileNumber, { color: tone.ink }]}>{number}</Text>
+      {/* The tile takes the solid accent rather than the wash: it is the one
+          block of colour that has to carry across the whole screen. */}
+      <View style={[styles.tile, { backgroundColor: accent.solid }]}>
+        <Text style={[styles.tileNumber, { color: accent.onSolid }]}>{number}</Text>
       </View>
 
       <View style={styles.body}>
-        <View style={[styles.chip, { backgroundColor: tone.fill }]}>
-          <Text style={[styles.chipLabel, { color: tone.ink }]}>Unit {number}</Text>
+        <View style={[styles.chip, { backgroundColor: wash }]}>
+          <Text style={[styles.chipLabel, { color: accent.solid }]}>Unit {number}</Text>
         </View>
         <Text style={[styles.title, { color: text }]} numberOfLines={2}>
           {title}

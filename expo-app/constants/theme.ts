@@ -114,6 +114,11 @@ export const Colors = {
     /** Pale blue-lavender wash behind the "What we will learn" card. */
     learnWash: '#eef1ff',
     learnEdge: '#dde3fb',
+
+    // — Learning surfaces (chapter path) — see DESIGN_SYSTEM.md §6.17.
+    /** Gold of the star badge on a completed path node. The Bee accent exactly —
+     *  two yellows a shade apart would be a token this design forbids (§9). */
+    star: '#ffc800',
     ...intro,
   },
   dark: {
@@ -159,6 +164,10 @@ export const Colors = {
     activityAccent: '#ff8fb8',
     learnWash: '#1e1e2f',
     learnEdge: '#33334a',
+
+    // — Learning surfaces — unchanged: the Bee gold already carries on a dark
+    // surface, and a star that shifts hue between schemes reads as a bug.
+    star: '#ffc800',
     ...intro,
   },
 };
@@ -252,6 +261,20 @@ export const Sizes = {
   otpBox: 52,
   /** Step-indicator pill. */
   stepPill: { width: 28, height: 5 },
+
+  // — Learning-path node geometry (DESIGN_SYSTEM.md §6.17) —
+  // No mockup exists for this screen, so these are chosen rather than sampled:
+  // 72 is the smallest circle that still carries a 30pt emoji with margin, and
+  // the next node steps up to 88 so "where am I" reads from across the room.
+  // Both clear MIN_TOUCH_TARGET without hit-slop.
+  /** A done or later node. */
+  pathNode: 72,
+  /** The one node the child should open next. */
+  pathNodeNext: 88,
+  /** Depth of the solid lip a node sinks onto when pressed. */
+  pathNodeLip: 4,
+  /** Width of the line joining the nodes. */
+  pathLine: 4,
 } as const;
 
 export const Brand = brand;
@@ -292,13 +315,20 @@ export interface Accent {
   onSolid: string;
 }
 
+// The six `solid` values are supplied brand colours, given here under their own
+// names. They are the one set of accents that is neither sampled from a mockup
+// nor invented — do not "correct" them toward the plum brand. `soft`/`softDark`
+// are tints and shades derived from each `solid`.
+//
+// `onSolid` is white except on Bee and Beetle, which are light enough that white
+// on them fails to read; those take the dark plum used by `onTint` in dark mode.
 export const Accents: Accent[] = [
-  { solid: '#f04b4c', soft: '#fde9e9', softDark: '#3a1e1f', onSolid: '#ffffff' }, // red
-  { solid: '#2493f5', soft: '#e5f1fe', softDark: '#122740', onSolid: '#ffffff' }, // blue
-  { solid: '#f6c218', soft: '#fdf3d1', softDark: '#3a3212', onSolid: '#1b2a6b' }, // yellow
-  { solid: '#7a56c1', soft: '#efe9fa', softDark: '#221b39', onSolid: '#ffffff' }, // purple
-  { solid: '#67bd6a', soft: '#e6f4e7', softDark: '#16301a', onSolid: '#ffffff' }, // green
-  { solid: '#f2994a', soft: '#fdeee0', softDark: '#3a2a17', onSolid: '#ffffff' }, // orange
+  { solid: '#1cb0f6', soft: '#e4f4fe', softDark: '#0d2a3a', onSolid: '#ffffff' }, // Macaw
+  { solid: '#ff4b4b', soft: '#ffe9e9', softDark: '#3a1a1a', onSolid: '#ffffff' }, // Cardinal
+  { solid: '#ffc800', soft: '#fff6d6', softDark: '#3a3212', onSolid: '#2a0f42' }, // Bee
+  { solid: '#ff9600', soft: '#ffeed9', softDark: '#3a2a12', onSolid: '#ffffff' }, // Fox
+  { solid: '#ce82ff', soft: '#f6ebff', softDark: '#2b1b3a', onSolid: '#2a0f42' }, // Beetle
+  { solid: '#2b70c9', soft: '#e3eefb', softDark: '#12233a', onSolid: '#ffffff' }, // Humpback
 ];
 
 /** Stable hash so a given id always maps to the same accent. */
@@ -310,10 +340,32 @@ function hashId(id: string): number {
   return h;
 }
 
-/** Deterministically pick an accent for an entity id (subject, chapter, …). */
+/**
+ * Deterministically pick an accent for an entity id (subject, chapter, …).
+ *
+ * Use this only where there is no position to cycle on. A hash spreads ids
+ * evenly over the palette in aggregate, but says nothing about *neighbours* —
+ * with six colours, two units side by side collide about one time in six, and
+ * a list of 28 visibly repeats. Anything that renders as an ordered list should
+ * use `accentAt` instead.
+ */
 export function accentFor(id: string | number): Accent {
   const key = String(id);
   return Accents[hashId(key) % Accents.length];
+}
+
+/**
+ * Pick an accent by position, cycling the palette in order.
+ *
+ * This is what an ordered list wants: consecutive items never share a colour,
+ * and all six get used evenly. Key it on something stable and shared — a
+ * chapter's `order`, not its index in whichever list is on screen — so the
+ * colour a unit wears on the subject screen is the colour its path wears
+ * inside. Position is 0-based, so pass `order - 1`.
+ */
+export function accentAt(position: number): Accent {
+  const wrapped = ((Math.trunc(position) % Accents.length) + Accents.length) % Accents.length;
+  return Accents[wrapped];
 }
 
 /** Resolve the theme-appropriate soft surface for an accent. */

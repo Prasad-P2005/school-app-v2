@@ -15,6 +15,13 @@
       "when": 1786738469576,
       "tag": "0001_rich_centennial",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1786888206249,
+      "tag": "0002_overjoyed_silvermane",
+      "breakpoints": true
     }
   ]
 }
