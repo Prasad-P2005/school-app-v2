@@ -237,7 +237,7 @@ constraints, `timestamps` and `softDelete` from `src/db/schema/shared.ts`.
 | `image_public_id` | text | nullable |
 | `label_en` | text notNull | "Apple" / "2" |
 | `label_mr` | text | "सफरचंद". nullable |
-| `group_index` | integer notNull default 1 | check `>= 1`. Only `sum` uses 2. |
+| `group_index` | integer notNull default 1 | check `in (1, 2)`. Only `sum` uses 2. |
 | `is_correct` | boolean notNull default false | Only `quiz` uses it. |
 | `order` | integer | `> 0`, unique per step |
 | timestamps + soft delete | | |
@@ -248,14 +248,31 @@ with neither. A second table for each role would hold the same six columns.
 
 ### 6.3 Rules the database cannot hold
 
-A check constraint cannot count rows in another table. The service validates
-these on create and on update, and returns 422 with a clear message:
+A check constraint cannot count rows in another table, and a step is created
+**before** its items — the admin form creates the step, then creates each item
+against the new step id, exactly as `edit-question.tsx` creates a question then
+its options. A service check for "exactly one correct" would therefore reject
+every step at the moment it is created, before any item exists.
+
+So these rules live in two places, and neither is the service:
+
+1. **The admin form validates them**, as `edit-question.tsx` already validates
+   "exactly one option is correct". The server has no such check for options
+   either. This matches the codebase.
+2. **The player degrades safely**, which is the rule that actually protects a
+   child. A `quiz` with no correct item, or a `tap` with no items, leaves Next
+   live instead of trapping the child on the page.
+
+The rules the form enforces:
 
 1. A `quiz` step has at least two items and exactly one with `isCorrect`.
 2. A `tap` step has at least one item.
-3. A `sum` step has items in group 1 and in group 2, and none above group 2.
+3. A `sum` step has items in group 1 and in group 2.
 4. An `intro` step has no items.
 5. Every item has a `glyph` or an `image_url`.
+
+Rule 3's upper bound *is* expressible per row, so the database holds it: a check
+constraint pins `group_index` to 1 or 2.
 
 ### 6.4 Why not reuse `questions` and `options`
 
@@ -342,8 +359,10 @@ GET    /api/lesson-step-items/:id    PATCH  /api/lesson-step-items/:id
 DELETE /api/lesson-step-items/:id
 ```
 
-Both are behind `authorizeRoles(ROLES.ADMIN)`. Order is server-managed, as
-`order.util.ts#nextOrder()` already does for every other child list.
+Both are behind `authorizeRoles(ROLES.ADMIN)`. The client sends `order`, taken
+from the row's position in the form. This is what `activities` and
+`topic_images` already do — `nextOrder()` is used by `topics` and `chapters`,
+not by these child lists.
 
 ### 7.4 No new completion route
 
@@ -499,8 +518,8 @@ Fields:
 Items save with the same diff the form already uses for options and images:
 compare against the server list, then create, update and delete each difference.
 
-Validation runs in the form and again in the service. The list in §6.3 is the
-same list in both places.
+Validation runs in the form. §6.3 says why it cannot run in the service, and
+what protects the child instead.
 
 ### 10.3 Upload
 
@@ -645,6 +664,7 @@ From `AGENTS.md` and `DESIGN_SYSTEM.md`:
 | `src/routes/index.ts` | Mount both |
 | `src/services/student.service.ts`, `src/repositories/student.repository.ts` | `steps` on the topic reply |
 | `src/services/media-cleanup.service.ts` | Collect step and item images |
+| `src/repositories/topic.repository.ts` | Cascade the soft delete to steps and items |
 | `scripts/seed-content/types.ts`, `scripts/seed-content/class-1/mathematics.ts` | Types and the Number 1 topic |
 | `scripts/seed-data.ts` | Insert and reset the two tables |
 
