@@ -78,6 +78,37 @@ export interface TopicActivity {
   order: number;
 }
 
+/** What a step does. Chooses which of the four interactive screens is drawn. */
+export type LessonStepKind = 'intro' | 'tap' | 'sum' | 'quiz';
+
+export interface LessonStepItem {
+  id: string;
+  glyph: string | null;
+  imageUrl: string | null;
+  labelEn: string;
+  labelMr: string | null;
+  /** `sum` only: 1 is the first addend, 2 the second. Every other kind uses 1. */
+  groupIndex: number;
+  /** `quiz` only. Sent to the app on purpose — the quiz is graded here. */
+  isCorrect: boolean;
+  order: number;
+}
+
+export interface LessonStep {
+  id: string;
+  kind: LessonStepKind;
+  promptEn: string;
+  promptMr: string | null;
+  hintEn: string | null;
+  hintMr: string | null;
+  answerEn: string | null;
+  answerMr: string | null;
+  glyph: string | null;
+  imageUrl: string | null;
+  order: number;
+  items: LessonStepItem[];
+}
+
 export interface TopicDetail {
   id: string;
   chapterId: string;
@@ -88,6 +119,8 @@ export interface TopicDetail {
   order: number;
   images: TopicImage[];
   activities: TopicActivity[];
+  /** Empty for every topic that has no interactive steps. */
+  steps: LessonStep[];
 }
 
 export interface TestOption {

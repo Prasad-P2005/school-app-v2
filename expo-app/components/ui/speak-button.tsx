@@ -1,10 +1,11 @@
-import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Radius } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import type { LessonLanguage } from '@/lib/lesson-language';
 import { markdownToSpeech } from '@/lib/markdown-text';
+import { speak, stopSpeaking } from '@/lib/speak';
 import { Icon } from './icon';
 import { PressableScale } from './pressable-scale';
 
@@ -15,6 +16,8 @@ interface SpeakButtonProps {
   accent: string;
   /** Names what is being read, e.g. "the chapter description". */
   describes?: string;
+  /** Which language to read in. Defaults to English, so existing callers are unchanged. */
+  language?: LessonLanguage;
 }
 
 /**
@@ -29,7 +32,7 @@ interface SpeakButtonProps {
  * control that pauses on one platform and stops on another is worse than one
  * that stops everywhere.
  */
-export function SpeakButton({ text, accent, describes = 'this' }: SpeakButtonProps) {
+export function SpeakButton({ text, accent, describes = 'this', language = 'en' }: SpeakButtonProps) {
   const surface = useThemeColor({}, 'surface');
   const [speaking, setSpeaking] = useState(false);
 
@@ -40,20 +43,20 @@ export function SpeakButton({ text, accent, describes = 'this' }: SpeakButtonPro
     mounted.current = true;
     return () => {
       mounted.current = false;
-      Speech.stop();
+      stopSpeaking();
     };
   }, []);
 
   // New text means a new page. Whatever is mid-sentence describes the page the
   // child just left, so cut it off rather than talk over the new one.
   useEffect(() => {
-    Speech.stop();
+    stopSpeaking();
     setSpeaking(false);
-  }, [text]);
+  }, [text, language]);
 
   const toggle = useCallback(() => {
     if (speaking) {
-      Speech.stop();
+      stopSpeaking();
       setSpeaking(false);
       return;
     }
@@ -66,16 +69,8 @@ export function SpeakButton({ text, accent, describes = 'this' }: SpeakButtonPro
     };
 
     setSpeaking(true);
-    Speech.speak(spoken.slice(0, Speech.maxSpeechInputLength), {
-      language: 'en-IN',
-      rate: 0.85,
-      onDone: settle,
-      onStopped: settle,
-      // Android and iOS only. On web a failure simply leaves the button idle
-      // after `onDone`, which is the same end state.
-      onError: settle,
-    });
-  }, [speaking, text]);
+    void speak(spoken, language, { onDone: settle });
+  }, [speaking, text, language]);
 
   return (
     <PressableScale

@@ -275,6 +275,15 @@ export const Sizes = {
   pathNodeLip: 4,
   /** Width of the line joining the nodes. */
   pathLine: 4,
+
+  // — Interactive lesson steps (DESIGN_SYSTEM.md §6.18) —
+  // The client's mockup is a 1024×1536 poster of fifteen phone frames, so one
+  // frame is ~180px wide — about 0.46px per point. Spacing measured off it would
+  // be sub-pixel noise, so like §6.17 these are chosen, not sampled.
+  /** A thing the child touches. Comfortably above the 44 floor for small hands. */
+  tapObject: 88,
+  /** The same object where a row holds more than four of them. Still above 44. */
+  tapObjectSmall: 64,
 } as const;
 
 export const Brand = brand;

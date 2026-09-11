@@ -692,6 +692,114 @@ verb; it is not there to entertain, and a large loop beside the instruction woul
 with it for the child's attention. **A finished step stops moving** — the tick is the
 message, and a bouncing ✅ reads as "still to do".
 
+### 6.18 Interactive lesson steps
+
+Some topics carry a short run of interactive steps ahead of the explanation —
+`LessonStepView` (`components/lesson/`), one step per page, dispatched by `LessonStep.kind`.
+Like §6.17, this is a play surface for a six-year-old who is still learning to read, and
+**no mockup exists to sample**: the client's supplied reference is a 1024×1536 poster of
+fifteen phone frames, so one frame works out to ~180px wide — about 0.46px per point, which
+is sub-pixel noise if measured. Every number below is chosen, not sampled, the same as
+§6.17's path and pages.
+
+Colours *were* sampled off that same poster — recorded here so nobody re-derives them — but
+deliberately **not adopted**: the app keeps its plum design system and its six `Accents`
+(§1, §6.17) rather than switching to the mockup's one-off purple.
+
+| Sampled from the client's mockup | Value |
+|---|---|
+| Dominant purple (buttons, headings) | `#7942F3` |
+| Next-arrow circle | `#5C49EC` |
+| Practice choice tiles | `#653EC8`, `#FACC4F` |
+
+**The step card** is the shape every kind draws into: `accentSurface(accent, scheme)` fill —
+the chapter accent's theme-appropriate soft tint, exactly as §6.17's path already uses it —
+`Radius.xl`, and `overflow: 'hidden'` so Android actually clips the rounded corners
+(`AGENTS.md`). `LessonStepView` (`components/lesson/lesson-step.tsx`) owns the card and draws
+the mode chip, the prompt and the hint above whichever of the four kind components fills the
+rest.
+
+**Four kinds, five modes.** `ModeChip` names the step's mode on every step — the client
+called these five modes the identity of the app — derived from `kind` so no column has to
+store one, plus 👁️ **See** appended whenever the step also carries a picture:
+
+| `kind` | Mode | Screen |
+|---|---|---|
+| `intro` | 👂 Listen | The step's picture, breathing gently, speaking its prompt once |
+| `tap` | 👆 Touch | A row of objects; each says its own name; resolves once all are touched |
+| `sum` | 🧠 Understand | Two `tap`-style groups either side of a `+`, flying into a 🧺 once complete |
+| `quiz` | 🎮 Practice | Graded on the device; a correct tap ends the step, a wrong one nudges and invites another try |
+
+**The mode chip** is a pill: `surface` fill, `Radius.pill`, label at `caption` size. It is
+decoration, not information the prompt above it doesn't already carry, so `mode-chip.tsx`
+hides it from the screen reader (`accessibilityElementsHidden` +
+`importantForAccessibility="no-hide-descendants"`) rather than have a screen reader announce
+"Touch, See" before every step.
+
+**The object is the interaction.** `TappableObject` is where all four screens' play
+lives — the other three place it. `Sizes.tapObject` (88) is comfortably above the 44pt
+touch floor for a small hand; a row of more than four steps down to `Sizes.tapObjectSmall`
+(64), still above the floor, so a crowded row still fits a 320pt phone. An object grows to
+1.12× and **stays grown** once touched, and sits at 45% opacity until then — that dimming
+is the whole progress indicator, so nothing needs a counter a non-reading child would have
+to read.
+
+**A wrong quiz answer is never a red X.** The client asked for this twice: tapping the
+wrong object nudges it ±8px and says "Let's try again!" in `muted`, never `danger`; the
+object is never disabled and never coloured as wrong. Only a correct tap ends the step,
+with a star, `success` praise and the authored answer line.
+
+**The quiz celebration is an inline ⭐, not `components/celebration/`, on purpose.** The
+original brief named the shared celebration scene for a correct tap; `quiz-step.tsx` draws
+a plain star inline instead, and that is a deliberate deviation, not a miss. `components/celebration/`
+is a whole-screen, one-time treatment for "you finished a topic" — pulling it into a `quiz`
+step, which can recur several times in one lesson, inside a card that is only ever part of
+the page, would be a full-screen takeover for what is meant to be a two-second inline reward.
+
+**An intro never holds Next.** It has nothing to touch, so `onResolvedChange` fires `true`
+on mount; it exists to be heard rather than read, so it speaks its own prompt once instead
+of waiting for the child to find a speaker button.
+
+**The Next gate.** `tap`, `sum` and `quiz` hold Next until the step reports itself resolved
+via `onResolvedChange` — touched every object, found the right answer; `intro` never holds
+it, for the reason above. A held Next is **dimmed, never hidden** — `Button`'s existing
+`disabled` treatment (50% opacity) — because hiding it would jump the footer's layout the
+moment the step resolves. **Back is never gated**: a child must always be able to leave a
+step, resolved or not. `app/topic/[id].tsx` computes this as `waiting`, next to
+`primaryLabel`, and resets it to `false` on every page turn so a resolved step's state can
+never leak into the next one.
+
+**The language toggle** (`components/lesson/language-toggle.tsx`) is two pills, EN /
+मराठी, filled `accent.solid` when selected and `surface` otherwise, `MIN_TOUCH_TARGET` tall
+with `Radius.pill`. It sits in the lesson footer as its own row, above
+`[🔊] [Back?] [primary]`, and appears **only when the lesson has at least one step**
+(`app/topic/[id].tsx`'s `hasSteps`) — a markdown-only topic has nothing bilingual to switch,
+and a control with nothing to do is worse than no control. Selecting a language stops any
+speech in progress first (`stopSpeaking()`), the same ordering `SpeakButton` already uses
+when its own text changes, so a half-spoken sentence in the old language never talks over
+the new one; the chosen language also decides which language `SpeakButton` reads the page in
+and which language each step speaks its own prompt in (e.g. `IntroStep`).
+
+**A topic with steps does not page its markdown explanation.** `app/topic/[id].tsx`'s
+`pages` builder takes one of two shapes: no steps builds `video? → text… → action…` exactly
+as it always has; one or more steps builds `video? → step… → action…`, and the explanation
+column is skipped entirely rather than interleaved — the steps ARE the lesson for a child
+who cannot read the column beside them. The `explanation` column itself is untouched in the
+database and the admin app; it simply isn't paged to the student while that topic has steps.
+
+**Motion** is imperative shared values per `AGENTS.md`, with `useReducedMotion` parking
+every one of them:
+
+| Where | Motion | Reduced motion |
+|---|---|---|
+| Intro picture | A 1.7s breathing loop, ±7% scale — the same "listen/say/sing" pulse §6.17 gives topic-page action pictures | Parked mid-travel (0.5), the same compromise `path-node.tsx`'s ring uses for a loop with no "end" |
+| Object grow | Springs to 1.12× on touch | Jumps straight to 1.12× — there is an end state, so reduced motion reaches it rather than staying at rest |
+| Quiz wrong answer | ±8px nudge, three 60ms beats | Skipped entirely — the object simply does not move |
+| Sum completion | Each object drifts, lifts and shrinks into the basket, staggered 120ms apart | Jumps straight to the landed (gone) frame, per object |
+
+A fifth step kind earns a new row in the mode table above, not a new section — the point of
+that table is that a new kind cannot forget to name its mode.
+
 ---
 
 ## 7. Layout rules

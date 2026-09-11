@@ -117,12 +117,29 @@ export class StudentService {
     const topic = await studentRepository.findTopic(topicId);
     if (!topic) throw new NotFoundError('Topic not found');
 
-    const [images, topicActivities] = await Promise.all([
+    const [images, topicActivities, steps] = await Promise.all([
       studentRepository.listImagesByTopic(topicId),
       studentRepository.listActivitiesByTopic(topicId),
+      studentRepository.listStepsByTopic(topicId),
     ]);
 
-    return { ...topic, images, activities: topicActivities };
+    // Items come back flat and are grouped here, so one query serves every step
+    // instead of one query per step. `stepId` is the grouping key and is dropped
+    // from the reply — the item is already nested under its step.
+    const items = await studentRepository.listItemsBySteps(steps.map((step) => step.id));
+    const byStep = new Map<string, Omit<(typeof items)[number], 'stepId'>[]>();
+    for (const { stepId, ...item } of items) {
+      const bucket = byStep.get(stepId);
+      if (bucket) bucket.push(item);
+      else byStep.set(stepId, [item]);
+    }
+
+    return {
+      ...topic,
+      images,
+      activities: topicActivities,
+      steps: steps.map((step) => ({ ...step, items: byStep.get(step.id) ?? [] })),
+    };
   }
 
   async getTestDetail(testId: string) {

@@ -1,6 +1,6 @@
 import { and, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { topicImages, topics } from '../db/schema/index.js';
+import { activities, lessonStepItems, lessonSteps, topicImages, topics } from '../db/schema/index.js';
 import { BaseRepository, type DbExecutor } from './base.repository.js';
 
 const now = () => new Date();
@@ -11,10 +11,39 @@ const now = () => new Date();
  */
 export async function softDeleteTopicChildren(topicIds: string[], tx: DbExecutor): Promise<void> {
   if (topicIds.length === 0) return;
+
   await tx
     .update(topicImages)
     .set({ deletedAt: now(), updatedAt: now() })
     .where(and(inArray(topicImages.topicId, topicIds), isNull(topicImages.deletedAt)));
+
+  // Activities were missing from this cascade. A soft-deleted topic left its
+  // activity rows live, and the DB-level `onDelete: 'cascade'` only fires on a
+  // hard delete, which this app never does.
+  await tx
+    .update(activities)
+    .set({ deletedAt: now(), updatedAt: now() })
+    .where(and(inArray(activities.topicId, topicIds), isNull(activities.deletedAt)));
+
+  // Items first, then their steps: the item rows are found through `stepId`, so
+  // reading them after the steps are hidden would find nothing.
+  const stepRows = await tx
+    .select({ id: lessonSteps.id })
+    .from(lessonSteps)
+    .where(and(inArray(lessonSteps.topicId, topicIds), isNull(lessonSteps.deletedAt)));
+  const stepIds = stepRows.map((row) => row.id);
+
+  if (stepIds.length > 0) {
+    await tx
+      .update(lessonStepItems)
+      .set({ deletedAt: now(), updatedAt: now() })
+      .where(and(inArray(lessonStepItems.stepId, stepIds), isNull(lessonStepItems.deletedAt)));
+  }
+
+  await tx
+    .update(lessonSteps)
+    .set({ deletedAt: now(), updatedAt: now() })
+    .where(and(inArray(lessonSteps.topicId, topicIds), isNull(lessonSteps.deletedAt)));
 }
 
 class TopicRepository extends BaseRepository<typeof topics> {

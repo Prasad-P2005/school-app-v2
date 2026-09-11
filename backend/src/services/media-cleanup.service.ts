@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { logger } from '../config/logger.js';
 import { db } from '../db/index.js';
-import { chapters, topicImages, topics } from '../db/schema/index.js';
+import { chapters, lessonStepItems, lessonSteps, topicImages, topics } from '../db/schema/index.js';
 import { cloudinaryStorageService } from '../storage/storage-service.js';
 
 /** A Cloudinary asset referenced by a content row that is being removed. */
@@ -20,7 +20,7 @@ export interface MediaAsset {
 async function collectTopicMediaAssets(topicIds: string[]): Promise<MediaAsset[]> {
   if (topicIds.length === 0) return [];
 
-  const [imageRows, topicRows] = await Promise.all([
+  const [imageRows, topicRows, stepRows, itemRows] = await Promise.all([
     db
       .select({ publicId: topicImages.publicId })
       .from(topicImages)
@@ -29,11 +29,22 @@ async function collectTopicMediaAssets(topicIds: string[]): Promise<MediaAsset[]
       .select({ videoPublicId: topics.videoPublicId })
       .from(topics)
       .where(and(inArray(topics.id, topicIds), isNull(topics.deletedAt))),
+    db
+      .select({ publicId: lessonSteps.imagePublicId, id: lessonSteps.id })
+      .from(lessonSteps)
+      .where(and(inArray(lessonSteps.topicId, topicIds), isNull(lessonSteps.deletedAt))),
+    db
+      .select({ publicId: lessonStepItems.imagePublicId })
+      .from(lessonStepItems)
+      .innerJoin(lessonSteps, eq(lessonStepItems.stepId, lessonSteps.id))
+      .where(and(inArray(lessonSteps.topicId, topicIds), isNull(lessonStepItems.deletedAt))),
   ]);
 
   return [
     ...imageRows.flatMap((row) => (row.publicId ? [{ publicId: row.publicId, resourceType: 'image' as const }] : [])),
     ...topicRows.flatMap((row) => (row.videoPublicId ? [{ publicId: row.videoPublicId, resourceType: 'video' as const }] : [])),
+    ...stepRows.flatMap((row) => (row.publicId ? [{ publicId: row.publicId, resourceType: 'image' as const }] : [])),
+    ...itemRows.flatMap((row) => (row.publicId ? [{ publicId: row.publicId, resourceType: 'image' as const }] : [])),
   ];
 }
 

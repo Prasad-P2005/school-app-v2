@@ -94,6 +94,43 @@ export interface TopicActivity {
   order: number;
 }
 
+export type LessonStepKind = 'intro' | 'tap' | 'sum' | 'quiz';
+
+/**
+ * One choice/tap-target/addend of a lesson step. One shape serves all three
+ * roles: a quiz choice is an item with `isCorrect`, a sum addend is an item
+ * with `groupIndex`, a tap object is an item with neither. See spec §6.2.
+ */
+export interface LessonStepItem {
+  id: string;
+  glyph: string | null;
+  imageUrl: string | null;
+  labelEn: string;
+  labelMr: string | null;
+  groupIndex: number;
+  isCorrect: boolean;
+  order: number;
+}
+
+/**
+ * One interactive lesson step (`intro`/`tap`/`sum`/`quiz`). Mirrors the
+ * student-app shape verbatim — see spec §7.1 — so the two never drift.
+ */
+export interface LessonStep {
+  id: string;
+  kind: LessonStepKind;
+  promptEn: string;
+  promptMr: string | null;
+  hintEn: string | null;
+  hintMr: string | null;
+  answerEn: string | null;
+  answerMr: string | null;
+  glyph: string | null;
+  imageUrl: string | null;
+  order: number;
+  items: LessonStepItem[];
+}
+
 export interface TopicDetail {
   id: string;
   chapterId: string;
@@ -105,6 +142,7 @@ export interface TopicDetail {
   order: number;
   images: TopicImage[];
   activities: TopicActivity[];
+  steps: LessonStep[];
 }
 
 export interface TestOption {
@@ -424,6 +462,33 @@ export interface PracticeInput {
   chapterId: string;
   title: string;
   instructions?: string | null;
+}
+
+export interface LessonStepInput {
+  topicId: string;
+  kind: LessonStepKind;
+  promptEn: string;
+  promptMr?: string | null;
+  hintEn?: string | null;
+  hintMr?: string | null;
+  answerEn?: string | null;
+  answerMr?: string | null;
+  glyph?: string | null;
+  imageUrl?: string | null;
+  imagePublicId?: string | null;
+  order: number;
+}
+
+export interface LessonStepItemInput {
+  stepId: string;
+  glyph?: string | null;
+  imageUrl?: string | null;
+  imagePublicId?: string | null;
+  labelEn: string;
+  labelMr?: string | null;
+  groupIndex?: number;
+  isCorrect?: boolean;
+  order: number;
 }
 
 /** Admin test detail: unlike the student view, keeps explanations + correctness. */

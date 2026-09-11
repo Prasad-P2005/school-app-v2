@@ -12,6 +12,10 @@ import type {
   ChapterDetail,
   ChapterInput,
   ChapterSummary,
+  LessonStep,
+  LessonStepInput,
+  LessonStepItem,
+  LessonStepItemInput,
   OptionInput,
   OngoingTopic,
   OnboardingInput,
@@ -494,4 +498,18 @@ export const api = {
     request<PracticeDetail>(`/api/practices/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deletePractice: (id: string) =>
     request<PracticeDetail>(`/api/practices/${id}`, { method: 'DELETE' }),
+
+  createLessonStep: (payload: LessonStepInput) =>
+    request<LessonStep>('/api/lesson-steps', { method: 'POST', body: JSON.stringify(payload) }),
+  updateLessonStep: (id: string, payload: Partial<LessonStepInput>) =>
+    request<LessonStep>(`/api/lesson-steps/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteLessonStep: (id: string) =>
+    request<LessonStep>(`/api/lesson-steps/${id}`, { method: 'DELETE' }),
+
+  createLessonStepItem: (payload: LessonStepItemInput) =>
+    request<LessonStepItem>('/api/lesson-step-items', { method: 'POST', body: JSON.stringify(payload) }),
+  updateLessonStepItem: (id: string, payload: Partial<LessonStepItemInput>) =>
+    request<LessonStepItem>(`/api/lesson-step-items/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteLessonStepItem: (id: string) =>
+    request<LessonStepItem>(`/api/lesson-step-items/${id}`, { method: 'DELETE' }),
 };

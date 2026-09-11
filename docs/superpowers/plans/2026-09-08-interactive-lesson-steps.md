@@ -32,6 +32,7 @@
   - `सफरचंद` — Apple.
   - `पुन्हा प्रयत्न करूया!` — Let's try again!
 - **A wrong answer never uses the `danger` token and never disables the choice.** It shakes and says "Let's try again!". The client wrote this rule twice.
+- **No git commands.** The user has instructed that no git operations run during this work. Never `git add`, `git commit`, `git checkout`, `git stash` or `git branch`. Every change stays in the working tree; a task ends at its gate command.
 - **Gate commands**, run from the named directory before any task is marked done:
   - `backend/`: `npm run typecheck`
   - `expo-app/`: `npx tsc --noEmit` then `npx expo lint`
@@ -162,12 +163,10 @@ npm run db:migrate
 
 Expected: a new `src/db/migrations/0003_*.sql` creating both tables, and `db:migrate` reporting it applied. If `db:migrate` cannot reach the database, start it first — the local Postgres for this project listens on **port 5433**, not 5432.
 
-- [ ] **Step 5: Typecheck and commit**
+- [ ] **Step 5: Typecheck**
 
 ```bash
 cd backend && npm run typecheck
-git add src/db/schema/lesson-steps.ts src/db/schema/lesson-step-items.ts src/db/schema/index.ts src/db/migrations
-git commit -m "feat(backend): lesson_steps and lesson_step_items tables"
 ```
 
 ---
@@ -418,12 +417,10 @@ router.use('/lesson-steps', lessonStepRoutes);
 router.use('/lesson-step-items', lessonStepItemRoutes);
 ```
 
-- [ ] **Step 7: Typecheck and commit**
+- [ ] **Step 7: Typecheck**
 
 ```bash
 cd backend && npm run typecheck
-git add src/validators src/repositories src/services src/controllers src/routes
-git commit -m "feat(backend): admin CRUD for lesson steps and items"
 ```
 
 ---
@@ -611,12 +608,10 @@ return [
 
 Add `lessonSteps` and `lessonStepItems` to the schema import.
 
-- [ ] **Step 5: Typecheck and commit**
+- [ ] **Step 5: Typecheck**
 
 ```bash
 cd backend && npm run typecheck
-git add src/repositories src/services
-git commit -m "feat(backend): serve lesson steps and cascade their delete"
 ```
 
 ---
@@ -813,13 +808,6 @@ npm run seed
 
 Expected: the log line reports `lessonSteps: 4` and `lessonStepItems: 7`. If it reports 0, the topic was added to the wrong chapter — it belongs to `'Counting Numbers'`, not `'My Village'`.
 
-- [ ] **Step 5: Commit**
-
-```bash
-git add scripts/
-git commit -m "feat(backend): seed the Number 1 interactive lesson"
-```
-
 ---
 
 ### Task 5: Bilingual speech and the language preference
@@ -990,46 +978,93 @@ async function resolveVoice(language: LessonLanguage): Promise<string | null> {
   if (voices.length === 0) return wanted[0];
 
   for (const tag of wanted) {
+    // `Voice.language` is a non-optional string in SDK 54. Android reports
+    // `mr_IN`, iOS reports `mr-IN`, so normalise the separator before matching.
     const match = voices.some((voice) =>
-      voice.language?.toLowerCase().replace('_', '-').startsWith(tag.toLowerCase()),
+      voice.language.toLowerCase().replace('_', '-').startsWith(tag.toLowerCase()),
     );
     if (match) return tag;
   }
   return null;
 }
 
-export async function speak(text: string, language: LessonLanguage): Promise<void> {
+/** Told when the voice finishes, stops or fails, so a caller can show a state. */
+interface SpeakHandlers {
+  onDone?: () => void;
+}
+
+/**
+ * `Speech.speak()` returns `void` — it resolves nothing and finishes through
+ * callbacks. So this takes `onDone` rather than returning a promise that ends
+ * with the sentence: awaiting the call would report "finished" the moment the
+ * voice STARTED. `onDone` fires once for done, stopped and error alike, because
+ * every one of those means the same thing to a caller: stop showing "speaking".
+ */
+export async function speak(
+  text: string,
+  language: LessonLanguage,
+  handlers: SpeakHandlers = {},
+): Promise<void> {
+  const settle = () => handlers.onDone?.();
+
   const trimmed = text.trim();
-  if (!trimmed) return;
-  if (trimmed in RECORDINGS) return;
+  if (!trimmed || trimmed in RECORDINGS) {
+    settle();
+    return;
+  }
 
   const voice = await resolveVoice(language);
   // No voice for this language on this device. Say nothing rather than read
   // Devanagari with an English voice, which produces noise, not words. The text
   // stays on the screen either way.
-  if (!voice) return;
+  if (!voice) {
+    settle();
+    return;
+  }
 
-  Speech.stop();
-  Speech.speak(trimmed.slice(0, Speech.maxSpeechInputLength), { language: voice, rate: RATE });
+  await Speech.stop();
+  Speech.speak(trimmed.slice(0, Speech.maxSpeechInputLength), {
+    language: voice,
+    rate: RATE,
+    onDone: settle,
+    onStopped: settle,
+    // Android and iOS only. On web a failure still reaches `onDone`.
+    onError: settle,
+  });
 }
 
 export function stopSpeaking(): void {
-  Speech.stop();
+  void Speech.stop();
 }
 ```
 
 - [ ] **Step 4: Give `SpeakButton` a language**
 
-In `components/ui/speak-button.tsx`: add `language?: LessonLanguage` to `SpeakButtonProps` (documented as *"Which language to read in. Defaults to English, so existing callers are unchanged."*), default it to `'en'` in the destructure, add it to the `useEffect` dependency list that stops speech when the text changes, and replace the body of `toggle`'s speak branch with a call to `speak(spoken, language)` from `@/lib/speak`, keeping `markdownToSpeech` and the `speaking` state exactly as they are. Use `stopSpeaking()` in place of the direct `Speech.stop()` calls.
+In `components/ui/speak-button.tsx`:
 
-Because `speak()` no longer exposes `onDone`, drive the button's state from the call itself: set `speaking` true, `await speak(...)`, then set it false if still mounted. The button's existing `mounted` ref already guards that.
+- Add `language?: LessonLanguage` to `SpeakButtonProps`, documented as *"Which language to read in. Defaults to English, so existing callers are unchanged."* Default it to `'en'` in the destructure.
+- Add `language` to the dependency list of the `useEffect` that stops speech when the text changes, so switching language also cuts the sentence in progress.
+- Replace `Speech.stop()` with `stopSpeaking()` and `Speech.speak(...)` with `speak(...)`, both from `@/lib/speak`. Drop the `expo-speech` import entirely — this component no longer talks to the module directly.
+- Keep `markdownToSpeech`, the `speaking` state and the `mounted` ref exactly as they are. The existing `settle` callback becomes the `onDone` handler:
 
-- [ ] **Step 5: Verify and commit**
+```tsx
+const spoken = markdownToSpeech(text);
+if (!spoken) return;
+
+const settle = () => {
+  if (mounted.current) setSpeaking(false);
+};
+
+setSpeaking(true);
+void speak(spoken, language, { onDone: settle });
+```
+
+Do **not** `await speak(...)` and then clear the state: `Speech.speak()` returns `void` and finishes through callbacks, so the await resolves when the voice *starts*, not when it ends, and the button would flash back to idle immediately.
+
+- [ ] **Step 5: Verify**
 
 ```bash
 cd expo-app && npx tsc --noEmit && npx expo lint
-git add lib/lesson-language.ts lib/speak.ts lib/types.ts components/ui/speak-button.tsx
-git commit -m "feat(app): bilingual speech and the lesson language preference"
 ```
 
 ---
@@ -1619,12 +1654,10 @@ const styles = StyleSheet.create({
 });
 ```
 
-- [ ] **Step 9: Verify and commit**
+- [ ] **Step 9: Verify**
 
 ```bash
 cd expo-app && npx tsc --noEmit && npx expo lint
-git add components/lesson constants/theme.ts
-git commit -m "feat(app): the four interactive lesson step screens"
 ```
 
 ---
@@ -1740,12 +1773,10 @@ Pass `language={language}` to `SpeakButton`. Render `<LanguageToggle language={l
 
 Also add one row to §10's follow-up table if any hardcoded value survives; if none does, leave the table alone.
 
-- [ ] **Step 5: Verify and commit**
+- [ ] **Step 5: Verify**
 
 ```bash
 cd expo-app && npx tsc --noEmit && npx expo lint
-git add app/topic/ docs/DESIGN_SYSTEM.md
-git commit -m "feat(app): play interactive steps inside a lesson"
 ```
 
 ---
@@ -1842,12 +1873,10 @@ The panel carries this line verbatim as its `subtitle`, because nobody should ha
 
 Steps can only be added on an existing topic (a step needs a `topicId`), so on the create form render the panel disabled with the note `Save the topic first, then add steps.` — the same constraint images already have.
 
-- [ ] **Step 5: Verify and commit**
+- [ ] **Step 5: Verify**
 
 ```bash
 cd admin-app && npx tsc --noEmit
-git add lib/ app/edit-lesson-step.tsx app/edit-topic.tsx
-git commit -m "feat(admin): author interactive lesson steps"
 ```
 
 ---

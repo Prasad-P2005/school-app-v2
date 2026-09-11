@@ -27,6 +27,33 @@ export const md = String.raw;
 export type SeedOption = { text: string; correct?: boolean };
 export type SeedQuestion = { question: string; explanation?: string; options: SeedOption[] };
 export type SeedImage = { caption?: string };
+
+export type SeedStepItem = {
+  glyph?: string;
+  labelEn: string;
+  labelMr?: string;
+  /** `sum` only: which addend this item belongs to. Defaults to 1. */
+  group?: 1 | 2;
+  /** `quiz` only: exactly one item per step should set this. */
+  correct?: boolean;
+};
+
+/**
+ * One interactive page. `intro` takes no items; `tap`, `sum` and `quiz` do.
+ * Marathi fields are optional and fall back to English in the app.
+ */
+export type SeedStep = {
+  kind: 'intro' | 'tap' | 'sum' | 'quiz';
+  promptEn: string;
+  promptMr?: string;
+  hintEn?: string;
+  hintMr?: string;
+  answerEn?: string;
+  answerMr?: string;
+  glyph?: string;
+  items?: SeedStepItem[];
+};
+
 export type SeedTopic = {
   title: string;
   explanation: string;
@@ -43,6 +70,12 @@ export type SeedTopic = {
    * `require()`. Bundled clips play offline and cost nothing to host.
    */
   videoUrl?: string;
+  /**
+   * Interactive steps. A topic that has them plays the steps INSTEAD of paging
+   * its explanation — the explanation stays for reference and for the day the
+   * steps are removed.
+   */
+  steps?: SeedStep[];
 };
 export type SeedChapter = {
   title: string;

@@ -8,6 +8,8 @@ export * from './chapters.js';
 export * from './topics.js';
 export * from './topic-images.js';
 export * from './activities.js';
+export * from './lesson-steps.js';
+export * from './lesson-step-items.js';
 export * from './topic-views.js';
 export * from './tests.js';
 export * from './questions.js';

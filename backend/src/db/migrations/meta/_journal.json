@@ -22,6 +22,20 @@
       "when": 1786888206249,
       "tag": "0002_overjoyed_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788872713264,
+      "tag": "0003_new_power_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788875317989,
+      "tag": "0004_panoramic_smasher",
+      "breakpoints": true
     }
   ]
 }

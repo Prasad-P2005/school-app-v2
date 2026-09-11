@@ -288,6 +288,64 @@ Every answer uses a **position word**.
     description: 'We count all the way to 100, count in tens, and learn which number comes before, after and between.',
     topics: [
       {
+        title: 'Number 1',
+        estimatedDuration: 5,
+        explanation: md`## Number one
+One is the first number we count. One apple, one nose, one sun.
+
+## One and one
+Put one apple with one more apple. Now there are two apples.
+`,
+        steps: [
+          {
+            kind: 'intro',
+            glyph: '1',
+            promptEn: 'This is Number 1.',
+            promptMr: 'हा अंक एक आहे.',
+            hintEn: 'One',
+            hintMr: 'एक',
+          },
+          {
+            kind: 'tap',
+            promptEn: "Let's count together!",
+            promptMr: 'चला मोजूया!',
+            hintEn: 'Tap on the apple.',
+            hintMr: 'सफरचंदाला स्पर्श करा.',
+            answerEn: 'One apple.',
+            answerMr: 'एक सफरचंद.',
+            items: [{ glyph: '🍎', labelEn: 'Apple', labelMr: 'सफरचंद' }],
+          },
+          {
+            kind: 'sum',
+            promptEn: "Let's add!",
+            promptMr: 'चला बेरीज करूया!',
+            hintEn: 'Tap each apple.',
+            hintMr: 'प्रत्येक सफरचंदाला स्पर्श करा.',
+            answerEn: 'One plus one equals two.',
+            answerMr: 'एक अधिक एक बरोबर दोन.',
+            items: [
+              { glyph: '🍎', labelEn: 'One', labelMr: 'एक', group: 1 },
+              { glyph: '🍎', labelEn: 'One', labelMr: 'एक', group: 2 },
+            ],
+          },
+          {
+            kind: 'quiz',
+            promptEn: '🍎 + 🍎 = ?',
+            promptMr: '🍎 + 🍎 = ?',
+            hintEn: 'Try it yourself!',
+            hintMr: 'स्वतः करून पहा!',
+            answerEn: 'Correct! One plus one equals two.',
+            answerMr: 'बरोबर! एक अधिक एक बरोबर दोन.',
+            items: [
+              { labelEn: '1', labelMr: '१', glyph: '1' },
+              { labelEn: '2', labelMr: '२', glyph: '2', correct: true },
+              { labelEn: '3', labelMr: '३', glyph: '3' },
+              { labelEn: '4', labelMr: '४', glyph: '4' },
+            ],
+          },
+        ],
+      },
+      {
         title: 'Counting to 100 in Tens',
         estimatedDuration: 8,
         explanation: md`## Counting Big Numbers

@@ -8,6 +8,8 @@ import {
   activities,
   chapters,
   contentProgress,
+  lessonStepItems,
+  lessonSteps,
   options,
   practices,
   questions,
@@ -43,6 +45,8 @@ const chapterRows: Row[] = [];
 const topicRows: Row[] = [];
 const topicImageRows: Row[] = [];
 const activityRows: Row[] = [];
+const lessonStepRows: Row[] = [];
+const lessonStepItemRows: Row[] = [];
 const testRows: Row[] = [];
 const questionRows: Row[] = [];
 const optionRows: Row[] = [];
@@ -73,6 +77,34 @@ content.forEach((std, sIdx) => {
         });
         (tp.activities ?? []).forEach((activity, acIdx) => {
           activityRows.push({ id: randomUUID(), topicId, text: activity, order: acIdx + 1 });
+        });
+        (tp.steps ?? []).forEach((step, stIdx) => {
+          const stepId = randomUUID();
+          lessonStepRows.push({
+            id: stepId,
+            topicId,
+            kind: step.kind,
+            promptEn: step.promptEn,
+            promptMr: step.promptMr ?? null,
+            hintEn: step.hintEn ?? null,
+            hintMr: step.hintMr ?? null,
+            answerEn: step.answerEn ?? null,
+            answerMr: step.answerMr ?? null,
+            glyph: step.glyph ?? null,
+            order: stIdx + 1,
+          });
+          (step.items ?? []).forEach((item, itIdx) => {
+            lessonStepItemRows.push({
+              id: randomUUID(),
+              stepId,
+              glyph: item.glyph ?? null,
+              labelEn: item.labelEn,
+              labelMr: item.labelMr ?? null,
+              groupIndex: item.group ?? 1,
+              isCorrect: item.correct ?? false,
+              order: itIdx + 1,
+            });
+          });
         });
         (tp.images ?? []).forEach((im, imIdx) => {
           topicImageRows.push({
@@ -114,6 +146,8 @@ async function main(): Promise<void> {
     await tx.delete(questions);
     await tx.delete(tests);
     await tx.delete(topicImages);
+    await tx.delete(lessonStepItems);
+    await tx.delete(lessonSteps);
     await tx.delete(topics);
     await tx.delete(practices);
     await tx.delete(chapters);
@@ -127,6 +161,8 @@ async function main(): Promise<void> {
     await tx.insert(topics).values(topicRows);
     if (topicImageRows.length) await tx.insert(topicImages).values(topicImageRows);
     if (activityRows.length) await tx.insert(activities).values(activityRows);
+    if (lessonStepRows.length) await tx.insert(lessonSteps).values(lessonStepRows);
+    if (lessonStepItemRows.length) await tx.insert(lessonStepItems).values(lessonStepItemRows);
     await tx.insert(tests).values(testRows);
     await tx.insert(questions).values(questionRows);
     await tx.insert(options).values(optionRows);
@@ -141,6 +177,8 @@ async function main(): Promise<void> {
       topics: topicRows.length,
       topicImages: topicImageRows.length,
       activities: activityRows.length,
+      lessonSteps: lessonStepRows.length,
+      lessonStepItems: lessonStepItemRows.length,
       tests: testRows.length,
       questions: questionRows.length,
       options: optionRows.length,

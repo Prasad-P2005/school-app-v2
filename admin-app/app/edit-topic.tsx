@@ -23,7 +23,15 @@ import { Fonts, FontSizes, MIN_TOUCH_TARGET, Radius, Spacing } from '@/constants
 import { useApi } from '@/hooks/use-api';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { api, ApiError, uploadDirectToCloudinary } from '@/lib/api';
-import type { PickedFile, TopicDetail } from '@/lib/types';
+import type { LessonStep, PickedFile, TopicDetail } from '@/lib/types';
+
+/** Short label for a step's `kind`, shown in the steps list. */
+const KIND_LABELS: Record<LessonStep['kind'], string> = {
+  intro: 'Intro',
+  tap: 'Tap',
+  sum: 'Sum',
+  quiz: 'Quiz',
+};
 
 interface ImageRow {
   /** Present for rows that already exist on the server. */
@@ -80,6 +88,8 @@ export default function EditTopicScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingImage, setDeletingImage] = useState<ImageRow | null>(null);
+  const [deletingStep, setDeletingStep] = useState<LessonStep | null>(null);
+  const [deleteStepError, setDeleteStepError] = useState<string | null>(null);
 
   // Hydrate the form once the topic loads.
   useEffect(() => {
@@ -157,6 +167,18 @@ export default function EditTopicScreen() {
       setDeletingImage(null);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not delete the image.');
+    }
+  }
+
+  async function deleteStep() {
+    if (!deletingStep) return;
+    setDeleteStepError(null);
+    try {
+      await api.deleteLessonStep(deletingStep.id);
+      setDeletingStep(null);
+      refetch();
+    } catch (err) {
+      setDeleteStepError(err instanceof ApiError ? err.message : 'Could not delete the step.');
     }
   }
 
@@ -447,6 +469,58 @@ export default function EditTopicScreen() {
             />
           </Panel>
 
+          <Panel
+            title="Steps"
+            subtitle="When a topic has interactive steps, the app plays the steps instead of the explanation pages.">
+            {!editing ? (
+              <Text style={[styles.panelEmpty, { color: muted }]}>Save the topic first, then add steps.</Text>
+            ) : (
+              <>
+                {(topic?.steps.length ?? 0) === 0 ? (
+                  <Text style={[styles.panelEmpty, { color: muted }]}>No interactive steps yet.</Text>
+                ) : (
+                  <View style={styles.stepList}>
+                    {(topic?.steps ?? []).map((step) => (
+                      <View key={step.id} style={styles.stepRow}>
+                        <PressableScale
+                          onPress={() => router.push(`/edit-lesson-step?topicId=${id}&id=${step.id}`)}
+                          scaleTo={0.98}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit step: ${step.promptEn}`}
+                          style={styles.stepRowMain}>
+                          <Text style={[styles.stepKind, { color: tint }]}>{KIND_LABELS[step.kind]}</Text>
+                          <Text style={[styles.stepPrompt, { color: text }]} numberOfLines={2}>
+                            {step.promptEn}
+                          </Text>
+                          <Text style={[styles.stepMeta, { color: muted }]}>
+                            {step.items.length} {step.items.length === 1 ? 'item' : 'items'}
+                          </Text>
+                        </PressableScale>
+                        <PressableScale
+                          onPress={() => { setDeletingStep(step); setDeleteStepError(null); }}
+                          scaleTo={0.9}
+                          hitSlop={6}
+                          accessibilityRole="button"
+                          accessibilityLabel="Delete step"
+                          style={styles.stepDelete}>
+                          <Icon name="trash" size={18} color={danger} strokeWidth={2.2} />
+                        </PressableScale>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Button
+                  title="Add step"
+                  icon="plus"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => router.push(`/edit-lesson-step?topicId=${id}`)}
+                  style={styles.panelButton}
+                />
+              </>
+            )}
+          </Panel>
+
           {formError ? <Text style={[styles.formError, { color: danger }]}>{formError}</Text> : null}
 
           <Button title={saving ? 'Saving…' : editing ? 'Save changes' : 'Create topic'} icon="check" loading={saving} onPress={handleSave} fullWidth />
@@ -464,6 +538,14 @@ export default function EditTopicScreen() {
         message="The image is removed from this topic and deleted from storage."
         onConfirm={deleteExistingImage}
         onClose={() => setDeletingImage(null)}
+      />
+
+      <ConfirmSheet
+        open={!!deletingStep}
+        title="Delete step?"
+        message={deleteStepError ?? 'This removes the step from the topic.'}
+        onConfirm={deleteStep}
+        onClose={() => setDeletingStep(null)}
       />
     </>
   );
@@ -572,6 +654,32 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stepList: {
+    gap: Spacing.md,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  stepRowMain: {
+    flex: 1,
+    gap: 2,
+  },
+  stepKind: {
+    fontSize: FontSizes.caption,
+    fontFamily: Fonts.semibold,
+    textTransform: 'uppercase',
+  },
+  stepPrompt: {
+    fontSize: FontSizes.small,
+    lineHeight: 20,
+    fontFamily: Fonts.semibold,
+  },
+  stepMeta: {
+    fontSize: FontSizes.caption,
+    fontFamily: Fonts.regular,
   },
   formError: {
     fontSize: FontSizes.small,

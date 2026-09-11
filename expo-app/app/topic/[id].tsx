@@ -16,6 +16,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LanguageToggle } from '@/components/lesson/language-toggle';
+import { LessonStepView } from '@/components/lesson/lesson-step';
 import { RichContent } from '@/components/rich-content';
 import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
@@ -32,9 +34,10 @@ import { loadDoneActivities, saveDoneActivities } from '@/lib/activity-progress'
 import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/config';
 import { formatDuration } from '@/lib/format';
+import { useLessonLanguage } from '@/lib/lesson-language';
 import { resolveTopicVideo } from '@/lib/local-videos';
 import { splitIntoPages } from '@/lib/markdown-text';
-import type { TopicActivity, TopicDetail } from '@/lib/types';
+import type { LessonStep, TopicActivity, TopicDetail } from '@/lib/types';
 
 interface TopicData {
   topic: TopicDetail;
@@ -54,6 +57,7 @@ interface TopicData {
 type Page =
   | { kind: 'video' }
   | { kind: 'text'; markdown: string; lastText: boolean }
+  | { kind: 'step'; step: LessonStep }
   | { kind: 'action'; activity: TopicActivity };
 
 export default function TopicDetailScreen() {
@@ -74,7 +78,11 @@ export default function TopicDetailScreen() {
   const [pageIndex, setPageIndex] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const [done, setDone] = useState<Set<string>>(() => new Set());
+  // Whether the current step page has been done — touched every object, found
+  // the right answer. Gates the Next button; see the `waiting` computation below.
+  const [stepResolved, setStepResolved] = useState(false);
   const scroller = useRef<ScrollView>(null);
+  const { language, setLanguage } = useLessonLanguage();
 
   const fetcher = useCallback(
     async (signal: AbortSignal): Promise<TopicData> => {
@@ -109,18 +117,30 @@ export default function TopicDetailScreen() {
     const list: Page[] = [];
     if (resolveTopicVideo(data.topic.videoUrl)) list.push({ kind: 'video' });
 
-    const chunks = splitIntoPages(data.topic.explanation);
-    chunks.forEach((markdown, index) =>
-      list.push({ kind: 'text', markdown, lastText: index === chunks.length - 1 }),
-    );
+    const steps = data.topic.steps ?? [];
+    if (steps.length > 0) {
+      // A topic with steps plays the steps. Its explanation is not paged: the
+      // steps ARE the lesson for a child who cannot read it. The column stays for
+      // reference and for the day the steps are removed. Spec §8.1.
+      for (const step of steps) list.push({ kind: 'step', step });
+    } else {
+      const chunks = splitIntoPages(data.topic.explanation);
+      chunks.forEach((markdown, index) =>
+        list.push({ kind: 'text', markdown, lastText: index === chunks.length - 1 }),
+      );
+    }
 
     for (const activity of data.topic.activities ?? []) list.push({ kind: 'action', activity });
     return list;
   }, [data]);
 
   // A new topic starts at its first page, or the previous lesson's position
-  // leaks across when the route param changes without a remount.
-  useEffect(() => setPageIndex(0), [id]);
+  // leaks across when the route param changes without a remount. The gate
+  // resets in the same effect so both updates land in one batch.
+  useEffect(() => {
+    setPageIndex(0);
+    setStepResolved(false);
+  }, [id]);
 
   // Turning a page must return to the top, or the child lands mid-way down the
   // next one having scrolled to reach the button.
@@ -142,15 +162,38 @@ export default function TopicDetailScreen() {
   // the chapter lookup failed, so a lesson always has a colour.
   const accent = unit ? accentAt(unit - 1) : accentFor(topic.chapterId);
   const video = resolveTopicVideo(topic.videoUrl);
+  // The language toggle only makes sense where there is bilingual step content
+  // to switch — a markdown-only topic has nothing for it to change.
+  const hasSteps = topic.steps.length > 0;
 
   const page = pages[pageIndex];
   const onLastPage = pageIndex >= pages.length - 1;
 
-  const goBack = () => setPageIndex((current) => Math.max(current - 1, 0));
+  // Resetting the gate here — rather than in an effect keyed on `pageIndex` —
+  // matters. `Appear key={pageIndex}` remounts the step in the same commit as
+  // the page change, and React flushes a child's passive effects before its
+  // parent's: a step that resolves on mount (an empty `tap`, an unanswerable
+  // `quiz`) would call `onResolvedChange(true)` first, then have a
+  // `[pageIndex]` effect stomp it back to `false` with no second call ever
+  // coming. Resetting synchronously alongside `setPageIndex` — batched into
+  // the same commit — means the child mounts into an already-gated page and
+  // its own mount effect gets the last word.
+  const goBack = () => {
+    setStepResolved(false);
+    setPageIndex((current) => Math.max(current - 1, 0));
+  };
 
   /** What the speaker button reads on this page. */
   const speakText =
-    page?.kind === 'text' ? page.markdown : page?.kind === 'action' ? page.activity.text : topic.title;
+    page?.kind === 'text'
+      ? page.markdown
+      : page?.kind === 'action'
+        ? page.activity.text
+        : page?.kind === 'step'
+          ? language === 'mr'
+            ? (page.step.promptMr ?? page.step.promptEn)
+            : page.step.promptEn
+          : topic.title;
 
   const markDone = (activityId: string) => {
     setDone((previous) => {
@@ -191,10 +234,20 @@ export default function TopicDetailScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     if (onLastPage) await finish();
-    else setPageIndex((current) => Math.min(current + 1, pages.length - 1));
+    else {
+      // See `goBack` above for why this resets here rather than in a
+      // `[pageIndex]` effect.
+      setStepResolved(false);
+      setPageIndex((current) => Math.min(current + 1, pages.length - 1));
+    }
   };
 
   const primaryLabel = onLastPage ? 'I finished!' : page?.kind === 'action' ? 'I did it!' : 'Next';
+
+  // A step holds the way forward until the child has done it: touched every
+  // apple, found the right answer. `intro` never holds. Back is never held —
+  // a child must always be able to leave.
+  const waiting = page?.kind === 'step' && page.step.kind !== 'intro' && !stepResolved;
 
   return (
     <View style={[styles.root, { backgroundColor: background }]}>
@@ -282,6 +335,15 @@ export default function TopicDetailScreen() {
               alreadyDone={done.has(page.activity.id)}
             />
           ) : null}
+
+          {page?.kind === 'step' ? (
+            <LessonStepView
+              step={page.step}
+              accent={accent}
+              language={language}
+              onResolvedChange={setStepResolved}
+            />
+          ) : null}
         </Appear>
       </ScrollView>
 
@@ -312,11 +374,16 @@ export default function TopicDetailScreen() {
           </View>
         ) : null}
 
+        {/* Only a lesson that actually has steps has anything bilingual to
+            switch — an inert toggle on a markdown-only topic is worse than none. */}
+        {hasSteps ? <LanguageToggle language={language} accent={accent} onChange={setLanguage} /> : null}
+
         <View style={styles.footerRow}>
           <SpeakButton
             text={speakText}
             accent={accent.solid}
-            describes={page?.kind === 'action' ? 'this action' : 'this page'}
+            language={language}
+            describes={page?.kind === 'action' ? 'this action' : page?.kind === 'step' ? 'this step' : 'this page'}
           />
 
           {pageIndex > 0 ? (
@@ -332,6 +399,7 @@ export default function TopicDetailScreen() {
             title={primaryLabel}
             onPress={advance}
             loading={finishing}
+            disabled={waiting}
             style={styles.footerPrimary}
             accessibilityLabel={
               onLastPage ? 'I finished this lesson' : `${primaryLabel}, page ${pageIndex + 2} of ${pages.length}`

@@ -24,6 +24,11 @@ export const activities = pgTable('activities', {
   ...softDelete,
 }, (table) => [
   index('activities_topic_id_idx').on(table.topicId),
-  uniqueIndex('activities_topic_id_order_unique_idx').on(table.topicId, table.order),
+  // Partial on purpose: deletion in this app is a soft delete (`deleted_at` is
+  // set, the row stays). A non-partial unique index would let a deleted row hold
+  // its order slot forever and reject the next insert at that order.
+  uniqueIndex('activities_topic_id_order_unique_idx')
+    .on(table.topicId, table.order)
+    .where(sql`${table.deletedAt} IS NULL`),
   check('activities_order_positive_check', sql`${table.order} > 0`),
 ]);

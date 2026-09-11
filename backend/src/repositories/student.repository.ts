@@ -2,7 +2,7 @@ import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNull, sql, su
 import { v7 as uuidv7 } from 'uuid';
 
 import { db } from '../db/index.js';
-import { activities, chapters, contentProgress, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
+import { activities, chapters, contentProgress, lessonStepItems, lessonSteps, options, parentDetails, practices, questions, standards, studentProfiles, subjects, testAttempts, tests, topicImages, topics, topicViews, user } from '../db/schema/index.js';
 
 /**
  * Read-only data access for the student-facing content tree. Every query here
@@ -95,6 +95,52 @@ export const studentRepository = {
       .from(activities)
       .where(and(eq(activities.topicId, topicId), isNull(activities.deletedAt)))
       .orderBy(asc(activities.order));
+  },
+
+  listStepsByTopic(topicId: string) {
+    return db
+      .select({
+        id: lessonSteps.id,
+        kind: lessonSteps.kind,
+        promptEn: lessonSteps.promptEn,
+        promptMr: lessonSteps.promptMr,
+        hintEn: lessonSteps.hintEn,
+        hintMr: lessonSteps.hintMr,
+        answerEn: lessonSteps.answerEn,
+        answerMr: lessonSteps.answerMr,
+        glyph: lessonSteps.glyph,
+        imageUrl: lessonSteps.imageUrl,
+        order: lessonSteps.order,
+      })
+      .from(lessonSteps)
+      .where(and(eq(lessonSteps.topicId, topicId), isNull(lessonSteps.deletedAt)))
+      .orderBy(asc(lessonSteps.order));
+  },
+
+  /**
+   * Every item under the given steps, in one query rather than one per step.
+   *
+   * `isCorrect` IS sent to the student, unlike the test endpoint. A lesson quiz
+   * stores nothing and must reward the touch in the same frame; a round trip per
+   * tap would make the confetti late and fail on a classroom connection. Spec §7.2.
+   */
+  listItemsBySteps(stepIds: string[]) {
+    if (stepIds.length === 0) return Promise.resolve([]);
+    return db
+      .select({
+        id: lessonStepItems.id,
+        stepId: lessonStepItems.stepId,
+        glyph: lessonStepItems.glyph,
+        imageUrl: lessonStepItems.imageUrl,
+        labelEn: lessonStepItems.labelEn,
+        labelMr: lessonStepItems.labelMr,
+        groupIndex: lessonStepItems.groupIndex,
+        isCorrect: lessonStepItems.isCorrect,
+        order: lessonStepItems.order,
+      })
+      .from(lessonStepItems)
+      .where(and(inArray(lessonStepItems.stepId, stepIds), isNull(lessonStepItems.deletedAt)))
+      .orderBy(asc(lessonStepItems.order));
   },
 
   async findTest(testId: string) {
